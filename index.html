@@ -1155,7 +1155,7 @@ function dmgBoss(d,x,y,big){
   if(kvCpInv(b)){pop(x,y-6,'—','#777');return;} /* 第二階段：柱子沒破壞前 Boss 無敵 */
   if(b.kind==='katavina'&&b.kvStun&&!kvCpAlive(b)){d*=2;big=true;} /* 暈眩期間傷害兩倍（柱子破壞前暈眩：正常傷害） */
   if(b.kind==='katavina'&&((b.phase|0)===0||b.kvStun)){(b.hitLog=b.hitLog||[]).push({x,y,f:frameN});if(b.hitLog.length>30)b.hitLog.shift();} /* 記錄著彈點（小怪擋子彈用） */ /* 第一階段護盾：玩家每下只扣 1 */
-  if(b.mstepOn&&!b.msD&&b.broken<=0&&b.hold<=0&&Math.random()<(b.phase>=2?1:.5)){const dx=pc().x-b.x,rd=Math.random()<.5?-1:1;b.msD={k:0,dir:b.phase<2||Math.abs(dx)<30?rd:Math.sign(dx),slash:false};
+  if(b.mstepOn&&!b.msD&&b.broken<=0&&b.hold<=0&&Math.random()<(b.phase>=2?((b.phase|0)===2&&GAMEDIFF>=1?.7:1):.5)){ /* 鏡影閃步閃避率：困難／極難第三階段 70% */const dx=pc().x-b.x,rd=Math.random()<.5?-1:1;b.msD={k:0,dir:b.phase<2||Math.abs(dx)<30?rd:Math.sign(dx),slash:false};
     if(b.phase>=2){const px_=P.x+P.w/2,pf=P.y+P.h;let sy=GROUND;if(P.onG)sy=pf;else for(const pl of PLATS)if(px_>pl.x&&px_<pl.x+pl.w&&pl.y>=pf-2&&pl.y<sy)sy=pl.y;
       if(Math.abs(sy-b.y)>40){const side=Math.abs(dx)<30?rd:Math.sign(dx);let tx=px_-side*46;let pl0=null;for(const pl of PLATS)if(Math.abs(pl.y-sy)<1&&px_>=pl.x&&px_<=pl.x+pl.w)pl0=pl;
         if(pl0)tx=clamp(tx,pl0.x+6,pl0.x+pl0.w-6);tx=clamp(tx,30,WW-30);Object.assign(b.msD,{v:1,x0:b.x,y0:b.y,tx,ty:sy,dir:side});}}b.sw=null;SFX.dash();addShake(1.5);pop(x,y-6,'MISS','#cfe0ff');return;}
