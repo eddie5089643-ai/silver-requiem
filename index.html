@@ -1186,7 +1186,7 @@ function addScar(x,y,a){const ca=Math.cos(a),sa=Math.sin(a),L=2600,pts=[],DL=150
   const sc={ax1:x+ca*t0,ay1:y+sa*t0,ax2:x+ca*t1,ay2:y+sa*t1,pts,life:480,max:480};
   if(g){const gx=x+ca*g.t;if(gx>=0&&gx<=WW){sc.gx=gx;sc.gy=GROUND;sc.dx=ca*g.d*DL;sc.dy=sa*g.d*DL;}}
   scars.push(sc);if(scars.length>90)scars.shift();}
-function drawLastRing(){const b=boss;const p5=!!(b&&b.p5&&!b.dead&&b.p5R);if(!b||!(p5||(b.last&&b.lc)))return;const cx=p5?b.x:b.lc.x,cy=p5?b.y-24:b.lc.y,r=p5?b.p5R:(b.lRc||b.lR),t=p5?Math.min(180,P5T):b.lt,fa=Math.min(1,t/60); /* 第五階段：邊界跟著 Boss */
+function drawLastRing(){const b=boss;const p5=!!(b&&b.p5&&!b.dead&&b.p5R);if(!b||!(p5||(b.last&&b.lc)))return;const cx=p5?(b.p5c?b.p5c.x:b.x):b.lc.x,cy=p5?(b.p5c?b.p5c.y:b.y-24):b.lc.y,r=p5?p5R(b):(b.lRc||b.lR),t=p5?Math.min(180,P5T):b.lt,fa=Math.min(1,t/60); /* 第五階段：邊界跟著 Boss */
   g.save();g.globalAlpha=Math.min(.45,t/180*.45);g.fillStyle='#000000';g.beginPath();g.rect(VX0-20,VY0-20,VW_+40,VH_+40);g.arc(cx,cy,r,0,TAU,true);g.fill('evenodd');g.restore();
   // 只畫畫面內看得到的那段圓弧
   const inV=(x,y,m)=>x>VX0-m&&x<VX0+VW_+m&&y>VY0-m&&y<VY0+VH_+m;
@@ -1236,29 +1236,78 @@ function hpX5(b){return b&&b.kind==='mirror'&&GAMEDIFF===2&&b.phaseAt&&b.phaseAt
 function hpDisp(b,h){if(hpX5(b)){const th=b.mhp/3;return b.p5?clamp(h/th,0,1):clamp((h-th)/(b.mhp-th),0,1);}return h/b.mhp;}
 function hpDispT(b,t){if(hpX5(b)){if(b.p5)return null;const u=(t-1/3)/(2/3);return u>.001&&u<.999?u:null;}return t;}
 function mEnterP5(b){b.p5pend=false;b.p5=1;b.last=0;b.lns=[];b.sw=null;enterPhase(b,4);b.inv=90;b.hp=b.ghostHp=Math.max(1,b.mhp/3);b.p5R=Math.round(VW_*.625*1.2); /* 邊界：最終謝幕的 1.2 倍 */
-  P5SNAP=null;P5T=0;P5ST=[];P5CA=null;P5CAT=0;P5CUT=-.32;flash=1;flashCol='255,255,255';addShake(18);SFX.rift();
+  P5SNAP=null;P5T=0;P5ST=[];P5CA=null;P5CAT=0;P5CUT=-.32;P5HIST=[];b.p5c={x:b.x,y:b.y-24};b.p5k=1;b.ts=0;b.sv=null;b.mm=null;flash=1;flashCol='255,255,255';addShake(18);SFX.rift();
   const cx=VX0+VW_/2,cy=VY0+VH_/2;fx.push({type:'rift',x:cx,y:cy,a:P5CUT,life:70,max:70});riftSparks(cx,cy,P5CUT,60); /* 一道斬擊劈開背景與月亮 */
   mP5Pos();}
 function mP5Pos(){P5CP=[];for(let x=70;x<=WW-70;x+=150)P5CP.push({x,y:GROUND});for(const pl of PLATS)if(pl.w>=60)P5CP.push({x:Math.round(pl.x+pl.w/2),y:pl.y});} /* 範圍外原地站著的分身位置 */
-function mP5BG(){if(!paused)P5T++;const t=P5T;g.fillStyle='#000000';g.fillRect(0,0,W,H); /* 黑色空間＋白色光條由左往右高速流過 */
-  if(!paused){const nAdd=t<60?1:3;for(let k=0;k<nAdd;k++)if(P5ST.length<90)P5ST.push({x:-rnd(0,300),y:rnd(0,H),len:rnd(60,320),sp:rnd(18,46),a:rnd(.12,.7),w:Math.random()<.18?2:1});}
-  g.save();g.globalCompositeOperation='lighter';for(const s of P5ST){if(!paused)s.x+=s.sp;const x0=s.x-s.len,gr=g.createLinearGradient(x0,0,s.x,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(255,255,255,'+s.a+')');g.fillStyle=gr;g.fillRect(x0,Math.round(s.y),s.len,s.w);}g.restore();
+function mP5BG(){const fz=paused||(boss&&boss.ts);if(!fz)P5T++;const t=P5T;g.fillStyle='#000000';g.fillRect(0,0,W,H);{const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.32,'rgba(110,112,128,.10)');gr.addColorStop(.5,'rgba(170,172,190,.26)');gr.addColorStop(.68,'rgba(110,112,128,.10)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,H);} /* 中央橫向一帶亮一些 */ /* 黑色空間＋白色光條由左往右高速流過 */
+  if(!fz){const nAdd=t<60?1:3;for(let k=0;k<nAdd;k++)if(P5ST.length<90)P5ST.push({x:-rnd(0,300),y:rnd(0,H),len:rnd(60,320),sp:rnd(18,46),a:rnd(.12,.7),w:Math.random()<.18?2:1});}
+  g.save();g.globalCompositeOperation='lighter';for(const s of P5ST){if(!fz)s.x+=s.sp;const x0=s.x-s.len,gr=g.createLinearGradient(x0,0,s.x,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(255,255,255,'+s.a+')');g.fillStyle=gr;g.fillRect(x0,Math.round(s.y),s.len,s.w);}g.restore();
   P5ST=P5ST.filter(s=>s.x-s.len<W+10);
   if(P5SNAP&&t<100){const k=ease(Math.min(1,t/100)),d=k*H*.9,nx=-Math.sin(P5CUT),ny=Math.cos(P5CUT),al=t<40?1:Math.max(0,1-(t-40)/60); /* 舊背景沿斬線裂成兩半往外分開 */
     for(const sd of [-1,1]){g.save();g.translate(W/2,H/2);g.rotate(P5CUT);g.beginPath();g.rect(-4*W,sd>0?0:-4*H,8*W,4*H);g.clip();g.rotate(-P5CUT);g.translate(-W/2,-H/2);g.globalAlpha=al;g.drawImage(P5SNAP,nx*d*sd,ny*d*sd);g.restore();}
     if(t<40){const ca=Math.cos(P5CUT),sa=Math.sin(P5CUT);g.save();g.globalAlpha=1-t/40;g.strokeStyle='#ffffff';g.lineWidth=8*(1-t/40)+1;g.beginPath();g.moveTo(W/2-ca*W*2,H/2-sa*W*2);g.lineTo(W/2+ca*W*2,H/2+sa*W*2);g.stroke();g.restore();}}}
-function mP5CloneAtk(){const b=boss;if(!P||P.dead||!b.p5R)return;const c=pc(),out=Math.hypot(c.x-b.x,c.y-(b.y-24))>b.p5R; /* 玩家在範圍外：最近的分身瞬移過來揮刀 */
-  if(!P5CA){if(out){if(++P5CAT>=30){P5CAT=0;let best=null,bd=1e9;for(const q of P5CP){if(Math.hypot(q.x-b.x,q.y-b.y)<=b.p5R)continue;const d=Math.hypot(q.x-c.x,q.y-24-c.y);if(d<bd){bd=d;best=q;}}
+/* ===== 第五階段招式 ===== */
+let P5HIST=[];
+function p5R(b){return (b.p5R||0)*(b.p5k||1);}
+function mP5Host(b){if(!b.p5)return;const c=pc();P5HIST.push([Math.round(c.x),Math.round(c.y)]);if(P5HIST.length>180)P5HIST.shift();
+  if(b.hold>0||b.broken>0||b.trans>0)b.ts=0; /* 被彈反／破防時解除時停 */if(!b.p5c)b.p5c={x:b.x,y:b.y-24};b.p5c.x+=(b.x-b.p5c.x)*.025;b.p5c.y+=(b.y-24-b.p5c.y)*.025; /* 邊界慢一點跟上 Boss */}
+function p5Reset(b){b.ts=0;b.tsK=0;b.p5k=1;b.fold=false;b.fdL=[];b.sv=null;b.mm=null;b.soL=[];} /* 每招開始先清掉上一招留下的狀態 */
+function p5Aim(b){const c=pc();return Math.atan2(c.y-(b.y-24),c.x-b.x);}
+function mTimeStop(b,t){ /* 時停・終焉：全員不能移動（可攻擊／彈反），Boss 慢慢走近後居合（可彈反） */
+  const c=pc();if(t===0){p5Reset(b);b.ts=1;b.fly=true;b.flying=true;b.sheathed=true;b.weapon='katana';b.sw=null;const sd=Math.random()<.5?-1:1;b.x=clamp(c.x+sd*320,40,WW-40);b.y=Math.min(GROUND,c.y+24);flash=.8;flashCol='255,255,255';addShake(8);SFX.rift();ring(c.x,c.y,'#ffffff',8,40);}
+  b.face=Math.sign(c.x-b.x)||b.face;const d=Math.abs(c.x-b.x);
+  if(!b.tsK){if(d>58){b.x+=Math.sign(c.x-b.x)*1.1;b.y=lerp(b.y,Math.min(GROUND,c.y+24),.05);if(t%7===0)mGhost(b,'#ffffff');}else{b.tsK=t;glint(b,true);}if(t>600&&!b.tsK){b.tsK=t;glint(b,true);}return false;}
+  const k=t-b.tsK;if(k===28){const a=p5Aim(b),cd=COMBO[2];b.sheathed=false;b.aimS=toLA(b,a);b.cdS=cd;b.sw={cd};strike({kind:'sec',b,R:(44+cd.ext)*PS*1.4+22,a0:b.aimS+cd.a0,a1:b.aimS+cd.a1,life:cd.dur,parry:true,dmg:70});SFX.iai?SFX.iai():SFX.swing(true);fx.push({type:'rift',x:c.x,y:c.y,a:a,life:30,max:30});addShake(8);}
+  if(k>=28&&k<28+COMBO[2].dur){const kk=(k-28+1)/COMBO[2].dur;b.swLA=lerp(b.aimS+COMBO[2].a0,b.aimS+COMBO[2].a1,ease(kk));b.bladeL=70;}
+  if(k===28+COMBO[2].dur+4){b.ts=0;flash=.5;flashCol='255,255,255';}
+  if(k>=28+COMBO[2].dur+30){b.ts=0;b.tsK=0;b.sw=null;b.fly=false;b.flying=false;return true;}return false;}
+function mFold(b,t){ /* 空間摺疊：邊界縮到一半 3 秒再彈回；圈外分身加快揮刀 */
+  if(t===0){p5Reset(b);b.fly=true;b.flying=true;SFX.glint&&SFX.glint();ring(b.x,b.y-24,'#ffffff',10,50);}
+  const T1=40,T2=T1+180,T3=T2+40;b.p5k=t<T1?lerp(1,.5,ease(t/T1)):t<T2?.5:t<T3?lerp(.5,1,ease((t-T2)/40)):1;b.fold=t>=T1&&t<T2;
+  if(t===T1){addShake(10);flash=.4;flashCol='255,255,255';SFX.rift();}
+  if(t>=T1&&t<T2&&(t-T1)%45===0){const c=pc(),oa=rnd(0,TAU),ox=b.x+Math.cos(oa)*90,oy=b.y-24+Math.sin(oa)*90,a=Math.atan2(c.y-oy,c.x-ox);(b.fdL=b.fdL||[]).push({at:t+20,a,x:ox,y:oy});fx.push({type:'tline',x:ox-Math.cos(a)*1500,y:oy-Math.sin(a)*1500,x2:ox+Math.cos(a)*1500,y2:oy+Math.sin(a)*1500,life:20,max:20,col:'#ff2e4a'});SFX.peril();}
+  for(const l of (b.fdL||[]))if(t===l.at){strike({kind:'line',x:l.x,y:l.y,a:l.a,r:11,life:5,parry:false,dmg:52,b});fx.push({type:'rift',x:l.x,y:l.y,a:l.a,life:30,max:30});riftSparks(l.x,l.y,l.a,16);SFX.rift();addShake(5);l.done=true;}
+  b.fdL=(b.fdL||[]).filter(l=>!l.done);
+  if(t>=T3){b.p5k=1;b.fold=false;b.fdL=[];b.fly=false;b.flying=false;return true;}return false;}
+function mSever(b,t){ /* 斷界：一道斬線把空間切成兩半，一半變禁區（待在裡面持續扣血），之後換另一半 */
+  if(t===0){p5Reset(b);b.sv={x:b.x,y:b.y-24,a:rnd(0,Math.PI),side:Math.random()<.5?1:-1,on:0};b.fly=true;b.flying=true;SFX.glint&&SFX.glint();}
+  const v=b.sv;if(!v)return true;
+  if(t===40){v.on=1;fx.push({type:'rift',x:v.x,y:v.y,a:v.a,life:50,max:50});riftSparks(v.x,v.y,v.a,40);SFX.rift();addShake(9);flash=.3;flashCol='255,255,255';}
+  if(t===40+240){v.side=-v.side;v.on=0;SFX.peril();}if(t===40+240+40){v.on=1;fx.push({type:'rift',x:v.x,y:v.y,a:v.a,life:50,max:50});SFX.rift();addShake(9);}
+  if(t>=40+240+40+240){b.sv=null;b.fly=false;b.flying=false;return true;}return false;}
+function p5InSever(v,x,y){const nx=-Math.sin(v.a),ny=Math.cos(v.a);return ((x-v.x)*nx+(y-v.y)*ny)*v.side>0;}
+function mMimic(b,t){ /* 映身：Boss 複製玩家外觀，照玩家最近 3 秒的路線重走一次並一路揮刀 */
+  if(t===0){p5Reset(b);if(P5HIST.length<30)return true;b.mm={path:P5HIST.slice(),i:0};SFX.glint&&SFX.glint();b.hidden=false;}
+  const m=b.mm;if(!m)return true;const i=Math.min(m.path.length-1,Math.floor(t*m.path.length/150));m.i=i;const [x,y]=m.path[i];m.x=x;m.y=y;
+  if(t>=20&&t%24===0){strike({kind:'circ',x,y,r:34,life:5,dmg:44});fx.push({type:'rift',x,y,a:rnd(0,Math.PI),life:16,max:16});SFX.swing&&SFX.swing(true);}
+  if(t>=150){strike({kind:'circ',x,y,r:60,life:6,dmg:60});fx.push({type:'rift',x,y,a:0,life:30,max:30});fx.push({type:'rift',x,y,a:Math.PI/2,life:30,max:30});SFX.rift();addShake(8);b.mm=null;return true;}return false;}
+function mSolo(b,t){ /* 終焉獨奏：Boss 停在原地，一拍一道裂空斬，越來越快 */
+  if(t===0){p5Reset(b);b.fly=true;b.flying=true;b.sheathed=false;b.weapon='katana';b.soN=0;b.soNext=30;b.soL=[];SFX.glint&&SFX.glint();}
+  b.vx=b.vy=0;const T=420;
+  if(t<T&&t>=b.soNext){const q=t/T,per=Math.max(6,Math.round(lerp(30,6,q))),c=pc(),oa=rnd(0,TAU),orr=rnd(50,170),ox=b.x+Math.cos(oa)*orr,oy=b.y-24+Math.sin(oa)*orr,a=Math.atan2(c.y-oy,c.x-ox);b.soL.push({at:t+18,a,x:ox,y:oy});b.soNext=t+per;b.soN++;
+    b.sw={cd:COMBO[b.soN%3]};b.swLA=toLA(b,a)-(b.soN%2?2.2:-1.4);fx.push({type:'tline',x:ox-Math.cos(a)*1500,y:oy-Math.sin(a)*1500,x2:ox+Math.cos(a)*1500,y2:oy+Math.sin(a)*1500,life:18,max:18,col:'#ff2e4a'});if(per>=10||b.soN%3===0)SFX.peril();}
+  for(const l of b.soL)if(t===l.at){strike({kind:'line',x:l.x,y:l.y,a:l.a,r:11,life:5,parry:false,dmg:52,b});fx.push({type:'rift',x:l.x,y:l.y,a:l.a,life:20,max:20});riftSparks(l.x,l.y,l.a,10);b.swLA=toLA(b,l.a)+1.3;b.bladeL=70;SFX.riftLite?SFX.riftLite():SFX.rift();addShake(3);l.done=true;}
+  b.soL=b.soL.filter(l=>!l.done);if(t>=T+30&&!b.soL.length){b.sw=null;b.fly=false;b.flying=false;return true;}return false;}
+function mP5Local(){const b=boss;mP5CloneAtk();const v=b.sv;if(v&&v.on&&P&&!P.dead){const c=pc();if(p5InSever(v,c.x,c.y)&&frameN%30===0)hurt(20);}}
+function mP5WorldTop(){const b=boss;if(!b||!b.p5||b.dead)return; /* 斷界禁區＋映身 */
+  const v=b.sv;if(v){const nx=-Math.sin(v.a),ny=Math.cos(v.a),ca=Math.cos(v.a),sa=Math.sin(v.a),L=4000;g.save();g.beginPath();g.moveTo(v.x-ca*L,v.y-sa*L);g.lineTo(v.x+ca*L,v.y+sa*L);g.lineTo(v.x+ca*L+nx*v.side*L,v.y+sa*L+ny*v.side*L);g.lineTo(v.x-ca*L+nx*v.side*L,v.y-sa*L+ny*v.side*L);g.closePath();
+    g.globalAlpha=v.on?.22+.06*Math.sin(frameN/6):.08+.08*Math.sin(frameN/4);g.fillStyle=v.on?'#ff2e4a':'#ffffff';g.fill();g.restore();
+    gg.save();gg.globalAlpha=v.on?.8:.4;gg.strokeStyle='#ffffff';gg.lineWidth=v.on?3:1;gg.beginPath();gg.moveTo(v.x-ca*L,v.y-sa*L);gg.lineTo(v.x+ca*L,v.y+sa*L);gg.stroke();gg.restore();}
+  const m=b.mm;if(m&&m.x!=null&&P){const rg=P.rig||pRig,out=rg.render(x=>drawPlayerRig(x,P,P.pal)),sw=snapRig(out,'#ffffff'),sb=snapRig(out,'#0a0a10');for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])g.drawImage(sw,Math.round(m.x)-rg.ox+ox,Math.round(m.y+P.h/2)-rg.oy+oy);g.drawImage(sb,Math.round(m.x)-rg.ox,Math.round(m.y+P.h/2)-rg.oy);sw.used=false;sb.used=false;if(frameN%3===0)ghosts.push({snap:snapRig(out,'#ffffff'),x:Math.round(m.x),y:Math.round(m.y+P.h/2),ox:rg.ox,oy:rg.oy,life:12,max:12,a:.3});}}
+function mTSDesat(){g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='saturation';g.fillStyle='#808080';g.fillRect(0,0,W,H);g.restore();} /* 時停：畫面變灰 */
+function mP5CloneAtk(){const b=boss;if(!P||P.dead||!b.p5R)return;const c=pc(),cc_=b.p5c||{x:b.x,y:b.y-24},R_=p5R(b),out=Math.hypot(c.x-cc_.x,c.y-cc_.y)>R_; /* 玩家在範圍外：最近的分身瞬移過來揮刀 */
+  if(!P5CA){if(out){if(++P5CAT>=(b.fold?12:30)){P5CAT=0;let best=null,bd=1e9;for(const q of P5CP){if(Math.hypot(q.x-cc_.x,q.y-24-cc_.y)<=R_)continue;const d=Math.hypot(q.x-c.x,q.y-24-c.y);if(d<bd){bd=d;best=q;}}
       if(best){const sd=c.x<best.x?1:-1;P5CA={q:best,t:0,tx:c.x,ty:c.y,ax:c.x+sd*34,ay:c.y+18,f:-sd};ring(c.x,c.y,'#ffffff',3,16);SFX.glint&&SFX.glint();}}}else P5CAT=0;return;}
   const a=P5CA;a.t++;if(a.t===16){const ang=Math.atan2(a.ty-(a.ay-24),a.tx-a.ax)+rnd(-.5,.5);fx.push({type:'rift',x:a.tx,y:a.ty,a:ang,life:18,max:18});SFX.swing&&SFX.swing(true);addShake(3);
     const cc=pc();if(Math.hypot(cc.x-a.tx,cc.y-a.ty)<48){if(P.parryT>0){SFX.clang&&SFX.clang(false);P.parryCD=5;P.parryT=0;ring(cc.x,cc.y,'#ffffff',3,18);}else hurt(40);}}
   if(a.t>=34)P5CA=null;}
 function drawP5Clones(){const b=boss;if(!b||!b.p5||b.dead||!b.p5R)return;if(!P5CP.length)mP5Pos();
   if(!P5DUM){P5DUM=makeMirror();P5DUM.sheathed=true;}const sn={};for(const f of [1,-1]){P5DUM.face=f;const out=mRig3.render(x=>drawPlayerRig(x,P5DUM,MC3));sn[f]=snapRig(out,'#ffffff');}
-  const cy=b.y-24,fa=Math.min(1,P5T/90);
+  const cc_=b.p5c||{x:b.x,y:b.y-24},R_=p5R(b),fa=Math.min(1,P5T/90);
   for(const q of P5CP){let x=q.x,y=q.y;const atk=P5CA&&P5CA.q===q;if(atk){x=P5CA.ax;y=P5CA.ay;}
-    const d=Math.hypot(q.x-b.x,q.y-24-cy);if(!atk&&d<=b.p5R+10)continue;if(x<VX0-80||x>VX0+VW_+80||y<VY0-40||y>VY0+VH_+120)continue;
-    const f=atk?P5CA.f:(Math.sign((P?P.x:b.x)-x)||1),al=fa*(atk?1:Math.min(1,(d-b.p5R)/80)*.85);
+    const d=Math.hypot(q.x-cc_.x,q.y-24-cc_.y);if(!atk&&d<=R_+10)continue;if(x<VX0-80||x>VX0+VW_+80||y<VY0-40||y>VY0+VH_+120)continue;
+    const f=atk?P5CA.f:(Math.sign((P?P.x:b.x)-x)||1),al=fa*(atk?1:Math.min(1,(d-R_)/80)*.85);
     g.save();g.globalAlpha=al;g.drawImage(sn[f],Math.round(x)-mRig3.ox,Math.round(y)-mRig3.oy);g.restore();gg.save();gg.globalAlpha=al*.35;gg.drawImage(sn[f],Math.round(x)-mRig3.ox,Math.round(y)-mRig3.oy);gg.restore();
     if(atk&&P5CA.t<16){gg.save();gg.globalAlpha=.5;gg.strokeStyle='#ffffff';gg.lineWidth=2;gg.beginPath();gg.moveTo(q.x,q.y-24);gg.lineTo(x,y-24);gg.stroke();gg.restore();}}}
 function runLastStand(b){const t=b.lt++;b.fly=true;b.flying=true;
@@ -1308,7 +1357,7 @@ function mRiftRing(b,t){ /* 極難第四階段：Boss 停在原地，周圍隨�
   if(t>=24+b.rrN*6+18+24){b.sw=null;b.fly=false;b.flying=false;return true;}return false;}
 let MCL=null; /* 第四階段起的分身（第一階段招式；可被打、不會消失；追 Boss 的非仇恨對象） */
 function mclStep(){const b=boss;
-  if(!(GAMEDIFF===2&&b&&b.kind==='mirror'&&!b.dead&&(b.phase|0)>=3&&state==='fight')){if(MCL&&(!b||b.dead||state!=='fight'||b.kind!=='mirror'))MCL=null;return;}
+  if(!(GAMEDIFF===2&&b&&b.kind==='mirror'&&!b.dead&&(b.phase|0)>=3&&!b.p5&&state==='fight')){if(MCL&&(!b||b.dead||state!=='fight'||b.kind!=='mirror'||b.p5)){if(b&&b.p5){part(MCL.x,MCL.y-24,24,'#ffffff',3,30,2);}MCL=null;}return;} /* 第五階段：移除第四階段的分身 */
   if(MP.on&&!MP.host)return;
   if(!MCL){const c=makeMirror();c.isCl=true;c.phase=0;c.phaseAt=[];c.phases[0]=c.phases[0].filter(fn=>fn.name!=='counter'); /* 分身不用見切（防禦）架勢 */c.mhp=c.hp=c.ghostHp=1e9;c.x=clamp(b.x+(Math.random()<.5?-220:220),40,WW-40);c.y=GROUND;c.pause=60;c.hidden=false;MCL=c;part(c.x,c.y-24,30,'#000000',3,30,2);ring(c.x,c.y-24,'#8a70ff',6,30);SFX.glint&&SFX.glint();}
   const c=MCL;let px=null;
@@ -1339,7 +1388,7 @@ function runBoss(b){
   if(b.kind==='katavina'&&b.kvWait){kvWaitStep(b);return;} /* 開戰前：只有紫光球 */
   if(b.kind==='katavina'&&b.dead){kvDeathStep(b);return;} /* 死亡動畫 */
   if(b.xStart!=null&&!b.dead){if((b.phase|0)<b.xStart){if(b.kind==='katavina'){b.mobInit=true;b.shield=0;}enterPhase(b,b.xStart);}b.xStart=null;} /* 極難開局：跳到指定階段後血量補回全滿 */
-  if(b.kind==='mirror')mXRiftStep(b);
+  if(b.kind==='mirror'){mXRiftStep(b);if(b.p5&&!b.dead)mP5Host(b);}
   if(b.kind==='katavina'&&b.kvStun&&!b.dead&&kvStunStep(b))return;
   if(b.kind==='katavina'){kvPrinStep(b);kvArenaStep(b);kvMobsStep(b);if(b.trans>0&&b.warpFx){b.warpFx=null;b.warpHist=[];b.warpS=1;b.warpSH=[];b.haloS=1;b.haloSH=[];b.hidden=false;}if(b.warpFx){(b.warpHist=b.warpHist||[]).push({mode:b.warpFx.mode,t:b.warpFx.t});if(b.warpHist.length>6)b.warpHist.shift();}b.haloV=(b.phase|0)>=2?.02:.006;b.haloT=(b.phase|0)>=1?(b.haloT||0)+1:0;b.fr+=.13;b.haloA+=b.haloV;b.track=KV_TRACK0+Math.min(2,b.phase|0);if(b.p3done||b.p3vis)b.p3t2=(b.p3t2||0)+1;kvDebrisStep();if(b.dead&&(b.tl||b.closeUp)){b.tl=null;b.closeUp=false;b.waveRing=null;b.barr=null;b.swd=null;}if(b.beam&&((b.phase|0)!==1||b.dead||b.trans>0))b.beam=null;if((b.phase|0)>=2&&!b.dead)kvClockTick(b);if(KV_PDK>0)KV_PDK=Math.max(0,KV_PDK-.3/180);if(KV_PBG>0)KV_PBG--;kvP3Extra(b);kvRockStep(b);if(b.pil){if(b.dead)b.pil=null;else kvPillarsStep(b);}
   if((b.phase|0)>=2&&b.p3done&&!b.dead&&kvTimeline(b)){b.anim++;if(b.hurtF>0)b.hurtF--;if(b.inv>0)b.inv--;b.ghostHp=Math.max(b.hp,b.ghostHp-b.mhp*.004);return;}
@@ -2583,7 +2632,7 @@ const BOSSES=[makeMirror,makeKatavina];
 function startFight(i){
   chat.all=[];chat.log=[];chat.sc=0; /* 新的一場：聊天記錄重新開始 */
   KV_DEBRIS=[];KV_PL.cd=0;KV_PL.fx=null;KV_PL.suck=null;KV_CP_WRECK.length=0;KV_CH_DROP.length=0;KV_GLASS=[];KV_FB=null;KV_MOBS=[];KV_GIBS=[];KV_SHARDS=[];KV_SPOTA=0;KV_SPK=[];KV_SPKA=0;KV_SPKW=0;KV_VIG=.10;KV_DARK=0;KV_PDK=0;KV_PBG=0;KV_MOBOL=0;KV_RK=kvRkNew();KV_CBF={sc:[],ch:[]};KV_CORPSE=[];KV_FALL=[];if(boss)boss.starFx=null;{const pal=BOSSES[i]===makeKatavina;WW=pal?2700:3600;WH=pal?2700:1200;GROUND=pal?2600:1100;PLATS.length=0;PLATS.push(...(pal?kvGenPlats():PLATS_ALL.map(q=>Object.assign({},q))));} /* 宮殿地圖：正方形 2700×2700 */ // 宮殿地圖：寬 2700（原 1800 的 1.5 倍）、自己的平台
-  D=DIFFS[diffI];bossSel=i;P=newPlayer();boss=BOSSES[i]();curCol=boss.col;if(GAMEDIFF>=1){boss.mhp=boss.hp=Math.round(boss.mhp*1.5);boss.ghostHp=boss.hp;}if(GAMEDIFF===2)boss.xStart=boss.kind==='mirror'?2:boss.kind==='katavina'?1:null;if(GAMEDIFF===2){if(boss.kind==='mirror')boss.phaseAt=[1,1,2/3,1/3]; /* 第三／四／五階段血量均分三等份 */if(boss.kind==='katavina')boss.phaseAt=[1,.75];} /* 極難血量分線：鏡中銀影 第三階段 30%／第四 70%；卡塔薇娜 第二 25%／第三 75% */if(GAMEDIFF===2&&boss.kind==='mirror'&&boss.phases[3]){const L=boss.phases[3];L.splice(4,0,mRiftFast);L.splice(9,0,mRiftFast);L.splice(14,0,mRiftFast);L.push(mRiftFast);L.splice(7,0,mRiftRing);const cb=boss.phases[0].find(fn=>fn.name==='combo');if(cb)L.splice(12,0,function mCombo1(b,t){if(t===0){const p=b.phase;b.phase=0;try{return cb(b,t);}finally{b.phase=p;}}return cb(b,t);}); /* 第一階段的三連斬（金光可彈反） */boss.phases[4]=L.slice(); /* 第五階段：暫時沿用第四階段招式 */}P5SNAP=null;P5ST=[];P5CA=null;P5CP=[]; /* 極難第四階段：多一招快速裂空斬 */MCL=null; /* 極難：血量 +50%；鏡中銀影直接第三階段、卡塔薇娜直接第二階段（血量不減） */XDQ=[];
+  D=DIFFS[diffI];bossSel=i;P=newPlayer();boss=BOSSES[i]();curCol=boss.col;if(GAMEDIFF>=1){boss.mhp=boss.hp=Math.round(boss.mhp*1.5);boss.ghostHp=boss.hp;}if(GAMEDIFF===2)boss.xStart=boss.kind==='mirror'?2:boss.kind==='katavina'?1:null;if(GAMEDIFF===2){if(boss.kind==='mirror')boss.phaseAt=[1,1,2/3,1/3]; /* 第三／四／五階段血量均分三等份 */if(boss.kind==='katavina')boss.phaseAt=[1,.75];} /* 極難血量分線：鏡中銀影 第三階段 30%／第四 70%；卡塔薇娜 第二 25%／第三 75% */if(GAMEDIFF===2&&boss.kind==='mirror'&&boss.phases[3]){const L=boss.phases[3];L.splice(4,0,mRiftFast);L.splice(9,0,mRiftFast);L.splice(14,0,mRiftFast);L.push(mRiftFast);L.splice(7,0,mRiftRing);const cb=boss.phases[0].find(fn=>fn.name==='combo');if(cb)L.splice(12,0,function mCombo1(b,t){if(t===0){const p=b.phase;b.phase=0;try{return cb(b,t);}finally{b.phase=p;}}return cb(b,t);}); /* 第一階段的三連斬（金光可彈反） */boss.phases[4]=[mSever,mMimic,mTimeStop,mFold,mSolo]; /* 第五階段招式：斷界、映身、時停、空間摺疊、終焉獨奏 */}P5SNAP=null;P5ST=[];P5CA=null;P5CP=[]; /* 極難第四階段：多一招快速裂空斬 */MCL=null; /* 極難：血量 +50%；鏡中銀影直接第三階段、卡塔薇娜直接第二階段（血量不減） */XDQ=[];
   bullets=[];lasers=[];strikes=[];aoes=[];parts=[];fx=[];pops=[];ghosts=[];trail=[];weather=[];pqi=[];pshots=[];PWP=[];PWT=[];if(typeof CLONES!=='undefined'){CLONES=[];CLONE_POOL=[];}if(typeof SNH!=='undefined')SNH=[];crescents=[];scars=[];camK=0;execT=0;
   for(const c of snapPool())c.used=false;
   stats={time:0,parries:0,hits:0,pots:0,books:0,deaths:0};state='fight';introT=0;endT=0;paused=false;bgL=0;
@@ -2619,7 +2668,7 @@ function update(){
   frameN++;if(state!=='fight')return;
   if(!(boss&&boss.kind==='katavina'&&boss.dead))stats.time++;if(introT>0)introT--; /* 卡塔薇娜死亡後停止計時 */
   if(execT>0){execUpdate();stepMisc();return;}
-  if(kvHoldPlayer()){P.vx=0;P.vy=0;P.flying=false;}else updPlayer(); /* 第三階段動畫中：空中的玩家停住不下掉 */
+  if(kvHoldPlayer()){P.vx=0;P.vy=0;P.flying=false;}else if(boss&&boss.ts&&!boss.dead){const x_=P.x,y_=P.y;updPlayer();P.x=x_;P.y=y_;P.vx=0;P.vy=0;} /* 時停：不能移動（可攻擊、彈反） */else updPlayer(); /* 第三階段動畫中：空中的玩家停住不下掉 */
   if(MP.on&&P.dead)mpDeadStep();
   if(MP.on&&P.dead&&!MP.wipeT&&!(MP.allDeadT>0)){P.respawnT=(P.respawnT||900)-1;if(P.respawnT<=0){P.dead=false;P.respawnT=0;P.hp=P.mhp;P.iframes=150;P.x=WW/2-430;P.y=GROUND-P.h;P.vx=P.vy=0;P.deadT=0;P.graved=false;MP.spec=null;const c0=pc();ring(c0.x,c0.y,'#ffffff',6,30);part(c0.x,c0.y,30,'#ffffff',3,30);SFX.heal();}}
   if(MP.on&&!MP.host){mpClientBoss();kvPullTick(boss);kvMpClient(boss);kvMpLocal(boss);}
@@ -2636,7 +2685,7 @@ function update(){
   updStrikes();updAoes();
   // 子彈
   const c=pc();
-  xdFlush();if(boss&&boss.p5&&!boss.dead&&state==='fight'){if(!P5CP.length)mP5Pos();mP5CloneAtk();}const KVB=!!(boss&&boss.kind==='katavina');for(const q of bullets){q.t++;if(!KVB)q.life--; /* 卡塔薇娜：彈幕不會自己消失，飛到地圖外才移除 */
+  xdFlush();if(boss&&boss.p5&&!boss.dead&&state==='fight'){if(!P5CP.length)mP5Pos();mP5Local();}const KVB=!!(boss&&boss.kind==='katavina');for(const q of bullets){q.t++;if(!KVB)q.life--; /* 卡塔薇娜：彈幕不會自己消失，飛到地圖外才移除 */
     if(q.orb){const o=q.orb;o.r+=o.vr;o.a+=o.w/Math.max(40,o.r);q.vx=o.cx+Math.cos(o.a)*o.r-q.x;q.vy=o.cy+Math.sin(o.a)*o.r-q.y;} /* 螺旋外擴 */
     if(q.turn){const a=Math.atan2(q.vy,q.vx)+q.turn,s=Math.hypot(q.vx,q.vy);q.vx=Math.cos(a)*s;q.vy=Math.sin(a)*s;}
     if(q.acc!==1){q.vx*=q.acc;q.vy*=q.acc;}
@@ -3156,14 +3205,14 @@ function render(){
     const sx=shake>0?rnd(-shake,shake):0,sy=shake>0?rnd(-shake,shake):0;shake*=.86;if(shake<.3)shake=0;
     camK*=.8;g.save();gg.save();calcView();g.imageSmoothingEnabled=false;gg.imageSmoothingEnabled=false;
     if(VZ!==1){g.scale(VZ,VZ);gg.scale(VZ,VZ);}KV_CAM=[Math.round(-VX0+sx-camK),Math.round(-VY0+sy)];g.translate(Math.round(-VX0+sx-camK),Math.round(-VY0+sy));gg.translate(Math.round(-VX0+sx-camK),Math.round(-VY0+sy));
-    drawWorld();kvPullPost();kvCbWarpPost();snWarpPost();kvPilPost();mRiftPost();kvRockPost();drawScars();drawLastRing();drawMirror();drawAoes();drawLasers();drawGhosts();kvDarkOverlay();kvPilDarkDraw();kvCirclesDraw();kvChainDraw();if(typeof wpnHolePre==='function')wpnHolePre();drawBoss();drawMcl();drawP5Clones();kvEyeDots();kvPrEnhDraw();kvCpDraw();kvCpWreckDraw(false);kvCpWreckDraw(true);kvMobsDraw();kvMobsDrawTop();snHsDraw();kvP3FxDraw();kvRockDraw();kvCbFxDraw();kvHandCirclesDraw();kvPullDraw();kvPillarsDraw();kvPrOutDraw();wpnDraw();kvBeamDraw();if(!(boss&&boss.tl&&boss.tl.mode==='alone')&&!kvStarOn())kvPrinDraw();kvBHDraw();mpDrawRemotes();if(KV_DARK>.01)g.filter=`brightness(${(1-KV_DARK).toFixed(3)})`;kvChairDraw();drawPlayer();g.filter='none';snSmokeDraw();kvArenaDraw();kvStarCover();if(kvStarOn()&&!(boss.tl&&boss.tl.mode==='alone'))kvPrinDraw(); /* 星空期間：皇女法陣畫在星空上面 */kvCosmosDraw();drawTrail();drawBullets();drawParts();riftWarpPost();drawFX();drawLock();
+    if(boss&&boss.p5&&!boss.dead&&P){const c_=pc();g.save();g.beginPath();g.arc(c_.x,c_.y,190,0,TAU);g.clip();drawWorld();g.restore();gg.save();gg.globalAlpha=.12;gg.strokeStyle='#ffffff';gg.lineWidth=2;gg.beginPath();gg.arc(c_.x,c_.y,190,0,TAU);gg.stroke();gg.restore();}else drawWorld(); /* 第五階段：平台和地板只在玩家周圍看得到 */kvPullPost();kvCbWarpPost();snWarpPost();kvPilPost();mRiftPost();kvRockPost();drawScars();drawLastRing();drawMirror();drawAoes();drawLasers();drawGhosts();kvDarkOverlay();kvPilDarkDraw();kvCirclesDraw();kvChainDraw();if(typeof wpnHolePre==='function')wpnHolePre();drawBoss();drawMcl();drawP5Clones();mP5WorldTop();kvEyeDots();kvPrEnhDraw();kvCpDraw();kvCpWreckDraw(false);kvCpWreckDraw(true);kvMobsDraw();kvMobsDrawTop();snHsDraw();kvP3FxDraw();kvRockDraw();kvCbFxDraw();kvHandCirclesDraw();kvPullDraw();kvPillarsDraw();kvPrOutDraw();wpnDraw();kvBeamDraw();if(!(boss&&boss.tl&&boss.tl.mode==='alone')&&!kvStarOn())kvPrinDraw();kvBHDraw();mpDrawRemotes();if(KV_DARK>.01)g.filter=`brightness(${(1-KV_DARK).toFixed(3)})`;kvChairDraw();drawPlayer();g.filter='none';snSmokeDraw();kvArenaDraw();kvStarCover();if(kvStarOn()&&!(boss.tl&&boss.tl.mode==='alone'))kvPrinDraw(); /* 星空期間：皇女法陣畫在星空上面 */kvCosmosDraw();drawTrail();drawBullets();drawParts();riftWarpPost();drawFX();drawLock();
     g.restore();gg.restore();
     kvBHPost();kvRingPost();kvShieldPost();kvStarEdgePost();kvSuckPost();kvBHTop();kvContrast();kvPrSpot();kvArFlamesTop();kvPrTop();kvSwordsTop();kvLightFx(); // 黑洞周圍扭曲＋扭曲環（畫在整個場景上）
     // 暗角（越靠近 Boss 越壓迫；困難三階有心跳脈動）
     if(boss&&P&&!isTR()){const c=pc(),d=dist(c.x,c.y,boss.x,boss.y-50),hb=boss.hard&&boss.phase>=3&&!boss.dead?Math.pow(Math.max(0,Math.sin(frameN/20)),8)*.25+.15:0,k=clamp(1-d/500,0,1)*.35+boss.phase*.08+hb;
       const vg=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(0,0,0,${.35+k})`);g.fillStyle=vg;g.fillRect(0,0,W,H);}
   }
-  kvCbEdgeGlow();g.globalCompositeOperation='lighter';g.drawImage(glw,0,0);g.globalCompositeOperation='source-over';kvFlashBang();
+  kvCbEdgeGlow();g.globalCompositeOperation='lighter';g.drawImage(glw,0,0);g.globalCompositeOperation='source-over';if(boss&&boss.ts&&!boss.dead&&state==='fight')mTSDesat();kvFlashBang();
   cx.imageSmoothingEnabled=false;cx.globalCompositeOperation='source-over';cx.drawImage(buf,0,0,cv.width,cv.height);
   b1.clearRect(0,0,bl1.width,bl1.height);b1.imageSmoothingEnabled=true;b1.drawImage(glw,0,0,bl1.width,bl1.height);
   b2.clearRect(0,0,bl2.width,bl2.height);b2.imageSmoothingEnabled=true;b2.drawImage(bl1,0,0,bl2.width,bl2.height);
