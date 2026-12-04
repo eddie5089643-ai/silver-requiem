@@ -187,7 +187,7 @@ function runCmd(line,fromOp){
   else if(c==='time'){const a=(args[0]||'').split(':'),t=a.length>1?(+a[0])*60+(+a[1]):+a[0];const b=boss; /* 跳到目前配樂的指定時間（例：/time 2:05 或 /time 125） */
     if(!b||b.dead||state!=='fight'||b.track===undefined){chatSay('請先進入 Boss 戰');}
     else if(!(t>=0)){chatSay('用法：/time 分:秒（例 /time 2:05）或 /time 秒數');}
-    else{const id=b.track,buf=typeof SMP!=='undefined'&&SMP.buf[id];const T=buf?Math.min(t,buf.duration-.1):t;if(buf)smpPlayAt(id,T);
+    else{const id=b.track,buf=typeof SMP!=='undefined'&&SMP.buf[id];const T=buf?Math.min(t,buf.duration-.1):t;if(buf)smpPlayAt(id,(GAMEDIFF>=1&&b.kind==='katavina'&&id===KV_TRACK0+2&&T<KV3_LOOP)?KV3_LOOP:T);
       if(b.kind==='katavina'&&id===KV_TRACK0+2){b.p3clk=T;b.tlPrev=undefined;b.tlDone={};kvCancelWarp(b);b.closeUp=false;b.closeT=0;b.bh=null;b.waveRing=null;b.burstFx=null;b.cosmos=null;b.suck=null;b.ar=null;b.psw=null;b.rbCharge=false;b.barr=null;b.swd=null;b.starFx=null;b.waveDone=false;b.arm=null;b.armLift=null;b.handC=null;b.pil=null;b.beam=null;b.hidden=false;
         b.tl=T>=86&&T<110?{mode:'alone',t:0,bodyOff:true}:null;if(!b.tl){b.ai=0;b.t=0;b.pause=0;}}
       const mm=Math.floor(T/60),ss=(T-mm*60).toFixed(1).padStart(4,'0');chatSay('配樂跳到 '+mm+':'+ss+(buf?'':'（配樂尚未載入，只跳時間軸）'));}}
@@ -280,7 +280,7 @@ function smpUpdate(){ // 回傳 true 表示由採樣配樂負責播放
   const now=AC.currentTime,b=SMP.buf[id];let off=0;
   // 第四階段→最後謝幕：依目前播放時間對齊切換
   if(SMP.cur&&SMP.cur.id===4&&id===5&&!(boss&&boss.x4m)){const d4=SMP.buf[4].duration,p4=(now-SMP.cur.t0)%d4;off=(p4>=60?89:p4)%b.duration;}
-  if(typeof KV_TRACK0!=='undefined'&&id===KV_TRACK0+2&&boss&&boss.kind==='katavina')off=3; /* 卡塔薇娜第三階段：kv3 從 0:03 開始 */
+  if(typeof KV_TRACK0!=='undefined'&&id===KV_TRACK0+2&&boss&&boss.kind==='katavina')off=GAMEDIFF>=1?KV3_LOOP:3; /* 困難／極難：直接播無歌詞段 */ /* 卡塔薇娜第三階段：kv3 從 0:03 開始 */
   smpFadeOut(SMP.cur,SMP.FADE);
   const src=AC.createBufferSource();src.buffer=b;src.loop=true;if(typeof KV_TRACK0!=='undefined'&&id===KV_TRACK0+2){src.loopStart=KV3_LOOP;src.loopEnd=Math.min(KV3_LEN,b.duration);}const g=AC.createGain();g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(SMP.mute?0:.75,now+SMP.FADE);
   src.connect(g);g.connect(customGain);src.start(now,off);SMP.cur={id,src,g,t0:now-off};SMP.mute=false;
@@ -1054,7 +1054,7 @@ function shot(x,y,a,spd,o={}){const s=spd*D.spd;
   if(GAMEDIFF===1&&!o.__tw&&b.shape!=='qi'&&b.shape!=='wave'){shotTw=-shotTw;shot(x,y,a+.085*shotTw,spd,Object.assign({},o,{__tw:1}));}
   return b;}
 let GAMEDIFF=0,shotTw=1;
-function ringShot(x,y,n,spd,off,o){if(GAMEDIFF===2&&!(o&&o.__tw)){n*=2;o=Object.assign({},o,{__tw:1});} /* 極難：環狀彈幕數量兩倍（平均分佈，不是貼在旁邊） */for(let i=0;i<n;i++)shot(x,y,off+i*TAU/n,spd,o);}
+function ringShot(x,y,n,spd,off,o){if((GAMEDIFF===2||(GAMEDIFF===1&&o&&o.__x2))&&!(o&&o.__tw)){ /* 困難的 15 圈彈幕：跟極難一樣平均加倍（不貼兩發） */n*=2;o=Object.assign({},o,{__tw:1});} /* 極難：環狀彈幕數量兩倍（平均分佈，不是貼在旁邊） */for(let i=0;i<n;i++)shot(x,y,off+i*TAU/n,spd,o);}
 function spread(x,y,a,n,sp,spd,o){for(let i=0;i<n;i++)shot(x,y,a+(n===1?0:(i/(n-1)-.5)*sp),spd,o);}
 function laser(o){const l=Object.assign({x:0,y:0,a:0,len:1600,w:12,tele:50,life:20,t:0,dmg:40,col:curCol,both:true},o);l.tele=Math.round(l.tele/Math.sqrt(D.spd));lasers.push(l);return l;}
 function part(x,y,n,col,spd=2,life=30,size=1,grav=0){for(let i=0;i<n;i++){const a=rnd(0,TAU),s=rnd(.2,1)*spd;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:life*rnd(.6,1),max:life,col,size,grav});}}
@@ -2376,6 +2376,7 @@ const KV_SIL={};
 // 0:03 開始播 → 1:18 本體退出、皇女在空中巡遊 → 1:50 本體回來 → 2:05 傳送到地圖中央、特寫 → 2:10.5 扭曲波 → 2:12 結束
 const KV3_LEN=503.0,KV3_LOOP=276.0; /* 第三階段配樂：原曲播到 4:36 淡出、接《渾沌異種_女皇_無歌詞》0:08 淡入；播到 3:57 淡出、接回 0:08 淡入（檔案內 276.0～503.0 循環，淡入淡出已預先做進檔案） */
 function kvClockTick(b){const id=KV_TRACK0+2;if(b.p3clk===undefined)b.p3clk=3;
+  if(GAMEDIFF>=1&&typeof AC!=='undefined'&&AC){const now=AC.currentTime;if(SMP.cur&&SMP.cur.id===id&&b._clkT!=null){b.p3clk+=Math.max(0,Math.min(.25,now-b._clkT));if(b.p3clk>=KV3_LEN)b.p3clk=KV3_LOOP+(b.p3clk-KV3_LEN);}else if(!(SMP.cur&&SMP.cur.id===id)){b.p3clk+=1/60;if(b.p3clk>=KV3_LEN)b.p3clk=KV3_LOOP+(b.p3clk-KV3_LEN);}b._clkT=now;return b.p3clk;} /* 困難／極難：音樂播無歌詞版，劇情招式時間軸照原曲時間走 */
   if(typeof AC!=='undefined'&&AC&&SMP.cur&&SMP.cur.id===id&&SMP.buf[id])b.p3clk=smpPos();else{b.p3clk+=1/60;if(b.p3clk>=KV3_LEN)b.p3clk=KV3_LOOP+(b.p3clk-KV3_LEN);}return b.p3clk;}
 function kvPrincessPos(b){if(b.pf&&!b.dead&&b.pf.x!=null)return {x:b.pf.x,y:b.pf.y};return kvPrBase(b);} /* 皇女離開本體跟隨時：用跟隨位置（招式、弱點都跟著） */
 function kvPrBase(b){kvFrame(Math.floor(b.fr)%12,'');return {x:b.x-100*KV_S-KV_MX+KV_PC[0],y:b.y-130*KV_S-KV_M+KV_PC[1]};}
@@ -2408,7 +2409,7 @@ function kvTimeline(b){kvPfStep(b);const pos=b.p3clk,prev=b.tlPrev===undefined?p
   if(hit(132)&&b.closeUp){b.closeUp=false;b.waveDone=false;if(b.tl&&b.tl.mode==='close')b.tl.mode='hold';} /* 2:12 特寫結束（爆炸後 1.5 秒） */
   if(b.starFx&&b.starFx.t>=900&&!b.barr&&!b.swd&&!b.closeUp&&!b.rbCharge&&b.tl&&(b.tl.mode==='hold'||b.tl.mode==='close'||b.tl.mode==='toCenter')){b.tl=null;b.ai=0;b.t=0;b.pause=0;if(!b.starFx.rb&&!b.p3after){b.p3after=1;b.pfOn=true;}} /* 第一次星空爆炸後：下一招固定擎天火柱 */ /* 炸出星空 15 秒後（2:25.5）才離開中間、恢復一般移動 */
   if(b.waveRing){const r=b.waveRing;r.t++;r.r=(1-Math.pow(1-Math.min(1,r.t/r.T),2))*700;if(r.t<60)addShake(7*(1-r.t/60));if(r.t>=r.T){b.waveRing=null;b.waveDone=true;}}
-  if(b.barr){const r=b.barr;r.t++;if(r.t%27===1){const k=(r.t-1)/27;const n0=bullets.length,dir=k%2===0?-1:1;ringShot(r.x,r.y,36,1.5,k*.11,{shape:'kvorb',r:10,col:'#c06aff',dmg:24,life:1100,noFloor:true});for(let i=n0;i<bullets.length;i++){const q=bullets[i];q.orb={cx:r.x,cy:r.y,a:Math.atan2(q.vy,q.vx),r:Math.hypot(q.x-r.x,q.y-r.y),vr:1.5,w:dir*.8};} /* 奇數圈逆時針、偶數圈順時針，邊轉邊往外飛 */SFX.boom();}if(r.t>=27*14+1){b.barr=null;if(KV_SW_ON)b.swd={t:0,n:0,last:-1,waves:[]};}} /* 15 圈彈幕（每 27 幀一圈）；全屏飛劍暫時關閉（KV_SW_ON） */
+  if(b.barr){const r=b.barr;r.t++;if(r.t%27===1){const k=(r.t-1)/27;const n0=bullets.length,dir=k%2===0?-1:1;ringShot(r.x,r.y,36,1.5,k*.11,{__x2:1,shape:'kvorb',r:10,col:'#c06aff',dmg:24,life:1100,noFloor:true});for(let i=n0;i<bullets.length;i++){const q=bullets[i];q.orb={cx:r.x,cy:r.y,a:Math.atan2(q.vy,q.vx),r:Math.hypot(q.x-r.x,q.y-r.y),vr:1.5,w:dir*.8};} /* 奇數圈逆時針、偶數圈順時針，邊轉邊往外飛 */SFX.boom();}if(r.t>=27*14+1){b.barr=null;if(KV_SW_ON)b.swd={t:0,n:0,last:-1,waves:[]};}} /* 15 圈彈幕（每 27 幀一圈）；全屏飛劍暫時關閉（KV_SW_ON） */
   if(b.swd)kvSwordStep(b);
   if(b.cosmos){for(const q of b.cosmos){q.t++;q.x+=q.vx;q.y+=q.vy;q.vx*=.99;q.vy*=.99;q.rot+=q.vr;}b.cosmos=b.cosmos.filter(q=>q.t<q.life);if(!b.cosmos.length)b.cosmos=null;}
   if(b.burstFx&&b.burstFx.t<240)addShake(2+10*Math.pow(1-b.burstFx.t/240,1.5)); /* 爆炸後震動約 4 秒 */
@@ -4880,7 +4881,7 @@ function trKStep(b){b.anim++;b.fr+=.13;b.haloA+=b.haloV||.006;if(b.hurtF>0)b.hur
   b.tt++;let done=false;
   if(b.tm==='laser'){if(!b.pa||kvPaTick(b,b.pa)){b.pa=null;done=true;}}
   else if(b.tm==='elite'){const m=b.tE;if(!m||m.hp<=0||((m.bmN||0)>=3&&!m.bm)||b.tt>900){if(m&&m.hp>0)part(m.x,m.y,14,'#b070ff',2.5,28,1);KV_MOBS=[];b.tE=null;done=true;}}
-  else if(b.tm==='barr'){const r=b.barr;if(r){r.t++;if(r.t%27===1){const k=(r.t-1)/27,n0=bullets.length,dir=k%2===0?-1:1;ringShot(r.x,r.y,36,1.5,k*.11,{shape:'kvorb',r:10,col:'#c06aff',dmg:24,life:1100,noFloor:true});for(let i=n0;i<bullets.length;i++){const q=bullets[i];q.trRing=k;q.orb={cx:r.x,cy:r.y,a:Math.atan2(q.vy,q.vx),r:Math.hypot(q.x-r.x,q.y-r.y),vr:1.5,w:dir*.8};}SFX.boom();}if(r.t>=27*14+1)b.barr=null;} /* 同原本：每 27 幀一圈、奇偶圈反向旋轉 */
+  else if(b.tm==='barr'){const r=b.barr;if(r){r.t++;if(r.t%27===1){const k=(r.t-1)/27,n0=bullets.length,dir=k%2===0?-1:1;ringShot(r.x,r.y,36,1.5,k*.11,{__x2:1,shape:'kvorb',r:10,col:'#c06aff',dmg:24,life:1100,noFloor:true});for(let i=n0;i<bullets.length;i++){const q=bullets[i];q.trRing=k;q.orb={cx:r.x,cy:r.y,a:Math.atan2(q.vy,q.vx),r:Math.hypot(q.x-r.x,q.y-r.y),vr:1.5,w:dir*.8};}SFX.boom();}if(r.t>=27*14+1)b.barr=null;} /* 同原本：每 27 幀一圈、奇偶圈反向旋轉 */
     if(!b.barr&&(!bullets.some(q=>q.trRing===14)||b.tt>27*14+900)){TR_BARR=false;done=true;}} /* 最內圈（最後一圈）的彈幕全部消失就換下一招，玩家恢復大小 */
   else if(b.tm==='tri'){const al=(b.tEs||[]).filter(m=>m.hp>0&&KV_MOBS.includes(m));if(b.tri&&b.tri.st==='dash')b.triD=1;if(b.triD&&b.tri&&b.tri.st==='rest')b.triN=(b.triN||0)+(b.tri.t===1?1:0);if(al.length<3||(b.triN||0)>=4||b.tt>2400){for(const m of al)part(m.x,m.y,14,'#b070ff',2.5,28,1);KV_MOBS=[];b.tEs=null;b.tri=null;b.triN=0;b.triD=0;done=true;}}
   else if(b.tm==='zap'){const al=(b.tEs||[]).filter(m=>m.hp>0&&KV_MOBS.includes(m));if(!b.zapGo&&al.length===2&&al.every(m=>m.t>=m.born)){b.zap={t:0,ids:al,bolt:null,cnt:4+Math.floor(Math.random()*4)};b.zapGo=true;}if((b.zapGo&&!b.zap)||al.length<2||b.tt>1500){for(const m of al)part(m.x,m.y,14,'#b070ff',2.5,28,1);KV_MOBS=[];b.tEs=null;b.zap=null;done=true;}}
