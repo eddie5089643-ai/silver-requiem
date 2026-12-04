@@ -255,10 +255,10 @@ function audioInit(){
   smpLoad();
 }
 // ---- 真實採樣配樂：music/t0~t5.mp3，切換時淡入淡出交疊 ----
-const SMP={buf:[],cur:null,want:-1,mute:false,FADE:1.6,FILES:['music/t0.mp3','music/t1.mp3','music/t2.mp3','music/t3.mp3','music/t4.mp3','music/t5.mp3','music/kv1.mp3','music/kv2.mp3','music/kv3.mp3','music/kv3a.mp3','music/kv3b.mp3','music/m11.mp3','music/m12.mp3']}; /* 9、10：音樂欣賞用的原檔（第三階段原曲、無歌詞版），未剪輯 */
+const SMP={buf:[],cur:null,want:-1,mute:false,FADE:1.6,FILES:['music/t0.mp3','music/t1.mp3','music/t2.mp3','music/t3.mp3','music/t4.mp3','music/t5.mp3','music/kv1.mp3','music/kv2.mp3','music/kv3.mp3','music/kv3a.mp3','music/kv3b.mp3','music/m11.mp3','music/m12.mp3','music/t6.mp3']}; /* 9、10：音樂欣賞用的原檔（第三階段原曲、無歌詞版），未剪輯 */
 function smpLoad(){if(SMP.loading)return;SMP.loading=true;
   SMP.FILES.forEach((f,i)=>{const M=window.__MUS;if(M&&M.buf&&M.buf[i]){SMP.buf[i]=M.buf[i];return;} /* 開啟時已緩存 */if(M&&M.ab&&M.ab[i]){AC.decodeAudioData(M.ab[i].slice(0)).then(b=>{SMP.buf[i]=b;}).catch(()=>{});return;}fetch(f).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(ab=>AC.decodeAudioData(ab)).then(b=>{SMP.buf[i]=b;}).catch(()=>{});});}
-function smpTrack(){if(state!=='title'&&boss&&boss.kind==='katavina'&&(boss.dead||(boss.kvWait&&SMP.cur&&SMP.cur.kvd)))return 'kvd'; /* 結算後按重新開始：不播昔日黃昏，繼續播無主帝國（不循環） */ /* 死亡：第三階段 4:35 淡入播完 → 無主帝國循環 */if(state==='fight'&&boss&&boss.kind==='katavina'&&boss.kvWait)return 12; /* 開戰前：昔日黃昏 */if((state==='fight'||state==='dead')&&boss&&boss.track!==undefined)return boss.track;if(SMP.prev!==undefined&&state==='title')return SMP.prev;if(music.song==='title')return 0;const m=/^mirror_(\d)$/.exec(music.song);if(!m)return -1;const k=+m[1]+1;if(boss&&boss.dead&&SMP.cur)return SMP.cur.id;if(k===4&&GAMEDIFF===2&&boss&&boss.kind==='mirror'&&!boss.dead){if(SMP.cur&&SMP.cur.id===4&&AC.currentTime-SMP.cur.t0>=84-SMP.FADE)boss.x4m=1;if(boss.x4m)return 5;} /* 極難第四階段：只播一次到 1:24 淡出，接最終謝幕 */return (k===4&&boss&&boss.last)?5:k;}
+function smpTrack(){if(boss&&boss.kind==='mirror'&&boss.p5&&(state==='fight'||state==='dead'))return 13; /* 極難第五階段配樂 */if(state!=='title'&&boss&&boss.kind==='katavina'&&(boss.dead||(boss.kvWait&&SMP.cur&&SMP.cur.kvd)))return 'kvd'; /* 結算後按重新開始：不播昔日黃昏，繼續播無主帝國（不循環） */ /* 死亡：第三階段 4:35 淡入播完 → 無主帝國循環 */if(state==='fight'&&boss&&boss.kind==='katavina'&&boss.kvWait)return 12; /* 開戰前：昔日黃昏 */if((state==='fight'||state==='dead')&&boss&&boss.track!==undefined)return boss.track;if(SMP.prev!==undefined&&state==='title')return SMP.prev;if(music.song==='title')return 0;const m=/^mirror_(\d)$/.exec(music.song);if(!m)return -1;const k=+m[1]+1;if(boss&&boss.dead&&SMP.cur)return SMP.cur.id;if(k===4&&GAMEDIFF===2&&boss&&boss.kind==='mirror'&&!boss.dead){if(SMP.cur&&SMP.cur.id===4&&AC.currentTime-SMP.cur.t0>=84-SMP.FADE)boss.x4m=1;if(boss.x4m)return 5;} /* 極難第四階段：只播一次到 1:24 淡出，接最終謝幕 */return (k===4&&boss&&boss.last)?5:k;}
 function kvDeathMusic(){const S=SMP,now=AC.currentTime,c=S.cur,K3=KV_TRACK0+3; /* 原曲：皇女・第三階段（kv3a）4:35 */
   if(!c||!c.kvd){const bf=S.buf[K3];if(!bf)return;if(c)smpFadeOut(c,1.5);if(S.bg){smpFadeOut(S.bg,1.2);S.bg=null;}if(music.bus){const ob=music.bus;ob.gain.cancelScheduledValues(now);ob.gain.setValueAtTime(ob.gain.value,now);ob.gain.linearRampToValueAtTime(.0001,now+1.5);}
     const off=Math.min(275,bf.duration-2),src=AC.createBufferSource();src.buffer=bf;src.loop=false;const g=AC.createGain();g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(.75,now+3);src.connect(g);g.connect(customGain);src.start(now,off);S.cur={id:'kvd',kvd:1,src,g,t0:now-off,end:now+(bf.duration-off)};return;}
@@ -275,15 +275,17 @@ function smpBgStep(){if(!SMP.pPause||SMP.bg||!SMP.buf[0])return;if(AC.currentTim
 function smpPos(){const c=SMP.cur;if(SMP.pPause)return SMP.pPause.off;if(!c||!SMP.buf[c.id])return 0;const el=AC.currentTime-c.t0;if(typeof KV_TRACK0!=='undefined'&&c.id===KV_TRACK0+2){const E=Math.min(KV3_LEN,SMP.buf[c.id].duration);return el<E?el:KV3_LOOP+(el-E)%(E-KV3_LOOP);} /* 第三階段：循環段 */return el%SMP.buf[c.id].duration;}
 function smpUpdate(){ // 回傳 true 表示由採樣配樂負責播放
   const id=smpTrack();if(id==='kvd'){kvDeathMusic();return true;}if(SMP.pPause&&state==='title')return true;if(id<0||!SMP.buf[id])return SMP.cur&&SMP.cur.id===id;
+  const p5e=id===13&&boss&&boss.dead&&boss.p5;if(p5e&&SMP.cur&&SMP.cur.id===13&&!SMP.cur.p5e){smpFadeOut(SMP.cur,1.2);SMP.cur=null;} /* 第五階段血量歸零：從 4:33 播到結束（不循環） */
+  if(!p5e&&id===13&&SMP.cur&&SMP.cur.id===13&&AC.currentTime-SMP.cur.t0>=273-SMP.FADE){smpFadeOut(SMP.cur,SMP.FADE);SMP.cur=null;} /* 第五階段：0 秒開頭、4:33 淡出循環 */
   if(id===5&&SMP.cur&&SMP.cur.id===5&&GAMEDIFF===2&&boss&&boss.kind==='mirror'&&AC.currentTime-SMP.cur.t0>=134-SMP.FADE){smpFadeOut(SMP.cur,SMP.FADE);SMP.cur=null;} /* 極難最終謝幕：從 0 播到 2:14 淡出，再從 0 開始 */
   if(SMP.cur&&SMP.cur.id===id)return true;
   const now=AC.currentTime,b=SMP.buf[id];let off=0;
   // 第四階段→最後謝幕：依目前播放時間對齊切換
   if(SMP.cur&&SMP.cur.id===4&&id===5&&!(boss&&boss.x4m)){const d4=SMP.buf[4].duration,p4=(now-SMP.cur.t0)%d4;off=(p4>=60?89:p4)%b.duration;}
-  if(typeof KV_TRACK0!=='undefined'&&id===KV_TRACK0+2&&boss&&boss.kind==='katavina')off=GAMEDIFF>=1?KV3_LOOP:3; /* 困難／極難：直接播無歌詞段 */ /* 卡塔薇娜第三階段：kv3 從 0:03 開始 */
+  if(typeof KV_TRACK0!=='undefined'&&id===KV_TRACK0+2&&boss&&boss.kind==='katavina')off=GAMEDIFF>=1?KV3_LOOP:3; /* 困難／極難：直接播無歌詞段 */if(p5e)off=273; /* 卡塔薇娜第三階段：kv3 從 0:03 開始 */
   smpFadeOut(SMP.cur,SMP.FADE);
   const src=AC.createBufferSource();src.buffer=b;src.loop=true;if(typeof KV_TRACK0!=='undefined'&&id===KV_TRACK0+2){src.loopStart=KV3_LOOP;src.loopEnd=Math.min(KV3_LEN,b.duration);}const g=AC.createGain();g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(SMP.mute?0:.75,now+SMP.FADE);
-  src.connect(g);g.connect(customGain);src.start(now,off);SMP.cur={id,src,g,t0:now-off};SMP.mute=false;
+  if(p5e)src.loop=false;src.connect(g);g.connect(customGain);src.start(now,off);SMP.cur={id,src,g,t0:now-off,p5e};SMP.mute=false;
   if(music.bus){const ob=music.bus;ob.gain.cancelScheduledValues(now);ob.gain.setValueAtTime(ob.gain.value,now);ob.gain.linearRampToValueAtTime(.0001,now+SMP.FADE);}
   return true;}
 const mtof=m=>440*Math.pow(2,(m-69)/12);
@@ -1161,6 +1163,7 @@ function dmgBoss(d,x,y,big){
         if(pl0)tx=clamp(tx,pl0.x+6,pl0.x+pl0.w-6);tx=clamp(tx,30,WW-30);Object.assign(b.msD,{v:1,x0:b.x,y0:b.y,tx,ty:sy,dir:side});}}b.sw=null;SFX.dash();addShake(1.5);pop(x,y-6,'MISS','#cfe0ff');return;}
   b.hp-=d;b.hurtF=6;if(MP.on&&MP.host){const hid=MP.hitter||'h';MP.aggro[hid]=(MP.aggro[hid]||0)+d;MP.total[hid]=(MP.total[hid]||0)+d;}b.ghostHp=Math.max(b.ghostHp,b.hp+d);
   pop(x+rnd(-6,6),y-6,d,big?'#ffd166':'#ffffff',big);
+  if(b.kind==='mirror'&&GAMEDIFF===2&&(b.phase|0)===3&&!b.p5&&!b.last&&!b.lastDone&&b.hp<=b.mhp/3){b.hp=b.mhp/3+1;b.p5pend=true;startLastStand(b);return;} /* 極難：第四階段血量沒了 → 最終謝幕斬擊圈 → 第五階段 */
   if(b.hp<=0){b.hp=0;if(b.kind==='mirror'&&b.phase>=3&&!b.lastDone){startLastStand(b);return;}bossDie(b);}
 }
 function bossDie(b,noSlow){b.hp=0;b.dead=true;b.onG=false;b.vy=0;b.deathT=0;b.last=0;b.inv=0;bullets=[];lasers=[];strikes=[];aoes=[];SFX.boom();addShake(12);slowmo=noSlow?0:120;flash=1;b.hidden=false;}
@@ -1183,7 +1186,7 @@ function addScar(x,y,a){const ca=Math.cos(a),sa=Math.sin(a),L=2600,pts=[],DL=150
   const sc={ax1:x+ca*t0,ay1:y+sa*t0,ax2:x+ca*t1,ay2:y+sa*t1,pts,life:480,max:480};
   if(g){const gx=x+ca*g.t;if(gx>=0&&gx<=WW){sc.gx=gx;sc.gy=GROUND;sc.dx=ca*g.d*DL;sc.dy=sa*g.d*DL;}}
   scars.push(sc);if(scars.length>90)scars.shift();}
-function drawLastRing(){const b=boss;if(!b||!b.last||!b.lc)return;const cx=b.lc.x,cy=b.lc.y,r=b.lRc||b.lR,t=b.lt,fa=Math.min(1,t/60);
+function drawLastRing(){const b=boss;const p5=!!(b&&b.p5&&!b.dead&&b.p5R);if(!b||!(p5||(b.last&&b.lc)))return;const cx=p5?b.x:b.lc.x,cy=p5?b.y-24:b.lc.y,r=p5?b.p5R:(b.lRc||b.lR),t=p5?Math.min(180,P5T):b.lt,fa=Math.min(1,t/60); /* 第五階段：邊界跟著 Boss */
   g.save();g.globalAlpha=Math.min(.45,t/180*.45);g.fillStyle='#000000';g.beginPath();g.rect(VX0-20,VY0-20,VW_+40,VH_+40);g.arc(cx,cy,r,0,TAU,true);g.fill('evenodd');g.restore();
   // 只畫畫面內看得到的那段圓弧
   const inV=(x,y,m)=>x>VX0-m&&x<VX0+VW_+m&&y>VY0-m&&y<VY0+VH_+m;
@@ -1227,6 +1230,37 @@ function riftSparks(x,y,a,n){addScar(x,y,a);const ca=Math.cos(a),sa=Math.sin(a),
 function startLastStand(b){b.lastDone=true;b.last=1;b.lt=0;b.inv=99999;b.broken=0;b.hold=0;b.trans=0;b.posture=0;b.dancers=null;b.twins=null;b.clones=[];b.hidden=false;b.dashing=false;b.sw=null;b.weapon='katana';b.sheathed=false;
   for(const q of bullets)part(q.x,q.y,2,q.col,1,20);bullets=[];lasers=[];strikes=[];aoes=[];
   b.lc={x:clamp(VX0+VW_/2,60,WW-60),y:clamp(VY0+VH_/2-30,120,GROUND-40)};b.lR=VW_*.625;flash=1;flashCol='255,255,255';addShake(10);SFX.rift();}
+/* ===== 極難：鏡中銀影第五階段 ===== */
+let P5SNAP=null,P5ST=[],P5T=0,P5CUT=-.32,P5CA=null,P5CAT=0,P5CP=[],P5DUM=null;
+function hpX5(b){return b&&b.kind==='mirror'&&GAMEDIFF===2&&b.phaseAt&&b.phaseAt.length===4;} /* 極難鏡中銀影血條：先只顯示第三＋四階段，第五階段血條回滿（只是顯示） */
+function hpDisp(b,h){if(hpX5(b)){const th=b.mhp/3;return b.p5?clamp(h/th,0,1):clamp((h-th)/(b.mhp-th),0,1);}return h/b.mhp;}
+function hpDispT(b,t){if(hpX5(b)){if(b.p5)return null;const u=(t-1/3)/(2/3);return u>.001&&u<.999?u:null;}return t;}
+function mEnterP5(b){b.p5pend=false;b.p5=1;b.last=0;b.lns=[];b.sw=null;enterPhase(b,4);b.inv=90;b.hp=b.ghostHp=Math.max(1,b.mhp/3);b.p5R=Math.round(VW_*.625*1.2); /* 邊界：最終謝幕的 1.2 倍 */
+  P5SNAP=null;P5T=0;P5ST=[];P5CA=null;P5CAT=0;P5CUT=-.32;flash=1;flashCol='255,255,255';addShake(18);SFX.rift();
+  const cx=VX0+VW_/2,cy=VY0+VH_/2;fx.push({type:'rift',x:cx,y:cy,a:P5CUT,life:70,max:70});riftSparks(cx,cy,P5CUT,60); /* 一道斬擊劈開背景與月亮 */
+  mP5Pos();}
+function mP5Pos(){P5CP=[];for(let x=70;x<=WW-70;x+=150)P5CP.push({x,y:GROUND});for(const pl of PLATS)if(pl.w>=60)P5CP.push({x:Math.round(pl.x+pl.w/2),y:pl.y});} /* 範圍外原地站著的分身位置 */
+function mP5BG(){if(!paused)P5T++;const t=P5T;g.fillStyle='#000000';g.fillRect(0,0,W,H); /* 黑色空間＋白色光條由左往右高速流過 */
+  if(!paused){const nAdd=t<60?1:3;for(let k=0;k<nAdd;k++)if(P5ST.length<90)P5ST.push({x:-rnd(0,300),y:rnd(0,H),len:rnd(60,320),sp:rnd(18,46),a:rnd(.12,.7),w:Math.random()<.18?2:1});}
+  g.save();g.globalCompositeOperation='lighter';for(const s of P5ST){if(!paused)s.x+=s.sp;const x0=s.x-s.len,gr=g.createLinearGradient(x0,0,s.x,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(255,255,255,'+s.a+')');g.fillStyle=gr;g.fillRect(x0,Math.round(s.y),s.len,s.w);}g.restore();
+  P5ST=P5ST.filter(s=>s.x-s.len<W+10);
+  if(P5SNAP&&t<100){const k=ease(Math.min(1,t/100)),d=k*H*.9,nx=-Math.sin(P5CUT),ny=Math.cos(P5CUT),al=t<40?1:Math.max(0,1-(t-40)/60); /* 舊背景沿斬線裂成兩半往外分開 */
+    for(const sd of [-1,1]){g.save();g.translate(W/2,H/2);g.rotate(P5CUT);g.beginPath();g.rect(-4*W,sd>0?0:-4*H,8*W,4*H);g.clip();g.rotate(-P5CUT);g.translate(-W/2,-H/2);g.globalAlpha=al;g.drawImage(P5SNAP,nx*d*sd,ny*d*sd);g.restore();}
+    if(t<40){const ca=Math.cos(P5CUT),sa=Math.sin(P5CUT);g.save();g.globalAlpha=1-t/40;g.strokeStyle='#ffffff';g.lineWidth=8*(1-t/40)+1;g.beginPath();g.moveTo(W/2-ca*W*2,H/2-sa*W*2);g.lineTo(W/2+ca*W*2,H/2+sa*W*2);g.stroke();g.restore();}}}
+function mP5CloneAtk(){const b=boss;if(!P||P.dead||!b.p5R)return;const c=pc(),out=Math.hypot(c.x-b.x,c.y-(b.y-24))>b.p5R; /* 玩家在範圍外：最近的分身瞬移過來揮刀 */
+  if(!P5CA){if(out){if(++P5CAT>=30){P5CAT=0;let best=null,bd=1e9;for(const q of P5CP){if(Math.hypot(q.x-b.x,q.y-b.y)<=b.p5R)continue;const d=Math.hypot(q.x-c.x,q.y-24-c.y);if(d<bd){bd=d;best=q;}}
+      if(best){const sd=c.x<best.x?1:-1;P5CA={q:best,t:0,tx:c.x,ty:c.y,ax:c.x+sd*34,ay:c.y+18,f:-sd};ring(c.x,c.y,'#ffffff',3,16);SFX.glint&&SFX.glint();}}}else P5CAT=0;return;}
+  const a=P5CA;a.t++;if(a.t===16){const ang=Math.atan2(a.ty-(a.ay-24),a.tx-a.ax)+rnd(-.5,.5);fx.push({type:'rift',x:a.tx,y:a.ty,a:ang,life:18,max:18});SFX.swing&&SFX.swing(true);addShake(3);
+    const cc=pc();if(Math.hypot(cc.x-a.tx,cc.y-a.ty)<48){if(P.parryT>0){SFX.clang&&SFX.clang(false);P.parryCD=5;P.parryT=0;ring(cc.x,cc.y,'#ffffff',3,18);}else hurt(40);}}
+  if(a.t>=34)P5CA=null;}
+function drawP5Clones(){const b=boss;if(!b||!b.p5||b.dead||!b.p5R)return;if(!P5CP.length)mP5Pos();
+  if(!P5DUM){P5DUM=makeMirror();P5DUM.sheathed=true;}const sn={};for(const f of [1,-1]){P5DUM.face=f;const out=mRig3.render(x=>drawPlayerRig(x,P5DUM,MC3));sn[f]=snapRig(out,'#ffffff');}
+  const cy=b.y-24,fa=Math.min(1,P5T/90);
+  for(const q of P5CP){let x=q.x,y=q.y;const atk=P5CA&&P5CA.q===q;if(atk){x=P5CA.ax;y=P5CA.ay;}
+    const d=Math.hypot(q.x-b.x,q.y-24-cy);if(!atk&&d<=b.p5R+10)continue;if(x<VX0-80||x>VX0+VW_+80||y<VY0-40||y>VY0+VH_+120)continue;
+    const f=atk?P5CA.f:(Math.sign((P?P.x:b.x)-x)||1),al=fa*(atk?1:Math.min(1,(d-b.p5R)/80)*.85);
+    g.save();g.globalAlpha=al;g.drawImage(sn[f],Math.round(x)-mRig3.ox,Math.round(y)-mRig3.oy);g.restore();gg.save();gg.globalAlpha=al*.35;gg.drawImage(sn[f],Math.round(x)-mRig3.ox,Math.round(y)-mRig3.oy);gg.restore();
+    if(atk&&P5CA.t<16){gg.save();gg.globalAlpha=.5;gg.strokeStyle='#ffffff';gg.lineWidth=2;gg.beginPath();gg.moveTo(q.x,q.y-24);gg.lineTo(x,y-24);gg.stroke();gg.restore();}}}
 function runLastStand(b){const t=b.lt++;b.fly=true;b.flying=true;
   b.x=lerp(b.x,b.lc.x,.15);b.y=lerp(b.y,b.lc.y+24,.15);b.face=Math.sign(P.x-b.x)||1;
   // 鏡界：以 Boss 為中心、直徑為畫面寬兩倍的圓形邊界，玩家無法離開
@@ -1244,7 +1278,7 @@ function runLastStand(b){const t=b.lt++;b.fly=true;b.flying=true;
     if(t===LAST_IN-1){flash=1;flashCol='255,255,255';addShake(14);SFX.roar();SFX.rift();chatSay('— 撐過 30 秒 —');}
     return;}
   b.lns=b.lns||[];
-  if(t>=LAST_T){if(!b.lns.length){b.sw=null;bossDie(b,true);}}
+  if(t>=LAST_T){if(!b.lns.length){b.sw=null;if(b.p5pend)mEnterP5(b);else bossDie(b,true);}}
   else{const q=Math.min(1,(t-LAST_IN)/(25*60)),per=Math.max(3,Math.round(lerp(52,3,Math.pow(q,.8)))),warn=Math.round(lerp(30,18,q));
     if(b.nextL===undefined||t>=b.nextL){const c=pc(),oa=rnd(0,TAU),orr=rnd(50,170),ox=b.x+Math.cos(oa)*orr,oy=b.y-24+Math.sin(oa)*orr,a=Math.atan2(c.y-oy,c.x-ox);b.lns.push({at:t+warn,a,x:ox,y:oy});b.nextL=t+per;b.lsw=(b.lsw||0)+1;if(b.lsw%10===0){const o0=rnd(0,TAU),nq=GAMEDIFF===1?6:4;for(let i=0;i<nq;i++)shot(b.x,b.y-24,o0+i*TAU/nq,3.2,{shape:'qi',r:12,dmg:34,life:230,col:'#ffffff'});SFX.qi();} // 每揮十刀：一圈圓形劍氣（普通 4 道／困難 6 道，隨機角度）
       b.sheathed=false;b.sw={cd:COMBO[b.lsw%3]};b.swLA=toLA(b,a)-(b.lsw%2?2.2:-1.4);
@@ -1299,7 +1333,7 @@ function mXRiftStep(b){if(!b.xRift||!b.xRift.length)return;if(b.dead){b.xRift=nu
 function enterPhase(b,ph){XDQ=[];b.xRift=null;
   b.phase=ph;b.ai=0;b.t=0;b.trans=140;b.mstepOn=false;b.msD=null;b.weapon='katana';b.twins=null;b.dancers=null;b.storm=null;b.inv=140;b.dashing=false;b.hidden=false;b.sheath=false;b.float=1;b.hold=0;
   for(const q of bullets)part(q.x,q.y,2,q.col,1,20);bullets=[];lasers=[];strikes=[];aoes=[];
-  flash=.9;addShake(12);SFX.roar();setMusic(b.song,ph+(b.off||0));if(b.hard&&ph===3){fx.push({type:'rift',x:b.x,y:b.y-20,a:0,life:60,max:60});fx.push({type:'rift',x:b.x,y:b.y-20,a:Math.PI/2,life:60,max:60});}
+  flash=.9;addShake(12);SFX.roar();if(ph<4)setMusic(b.song,ph+(b.off||0));if(b.hard&&ph===3){fx.push({type:'rift',x:b.x,y:b.y-20,a:0,life:60,max:60});fx.push({type:'rift',x:b.x,y:b.y-20,a:Math.PI/2,life:60,max:60});}
 }
 function runBoss(b){
   if(b.kind==='katavina'&&b.kvWait){kvWaitStep(b);return;} /* 開戰前：只有紫光球 */
@@ -2549,7 +2583,7 @@ const BOSSES=[makeMirror,makeKatavina];
 function startFight(i){
   chat.all=[];chat.log=[];chat.sc=0; /* 新的一場：聊天記錄重新開始 */
   KV_DEBRIS=[];KV_PL.cd=0;KV_PL.fx=null;KV_PL.suck=null;KV_CP_WRECK.length=0;KV_CH_DROP.length=0;KV_GLASS=[];KV_FB=null;KV_MOBS=[];KV_GIBS=[];KV_SHARDS=[];KV_SPOTA=0;KV_SPK=[];KV_SPKA=0;KV_SPKW=0;KV_VIG=.10;KV_DARK=0;KV_PDK=0;KV_PBG=0;KV_MOBOL=0;KV_RK=kvRkNew();KV_CBF={sc:[],ch:[]};KV_CORPSE=[];KV_FALL=[];if(boss)boss.starFx=null;{const pal=BOSSES[i]===makeKatavina;WW=pal?2700:3600;WH=pal?2700:1200;GROUND=pal?2600:1100;PLATS.length=0;PLATS.push(...(pal?kvGenPlats():PLATS_ALL.map(q=>Object.assign({},q))));} /* 宮殿地圖：正方形 2700×2700 */ // 宮殿地圖：寬 2700（原 1800 的 1.5 倍）、自己的平台
-  D=DIFFS[diffI];bossSel=i;P=newPlayer();boss=BOSSES[i]();curCol=boss.col;if(GAMEDIFF>=1){boss.mhp=boss.hp=Math.round(boss.mhp*1.5);boss.ghostHp=boss.hp;}if(GAMEDIFF===2)boss.xStart=boss.kind==='mirror'?2:boss.kind==='katavina'?1:null;if(GAMEDIFF===2){if(boss.kind==='mirror')boss.phaseAt=[1,1,.7];if(boss.kind==='katavina')boss.phaseAt=[1,.75];} /* 極難血量分線：鏡中銀影 第三階段 30%／第四 70%；卡塔薇娜 第二 25%／第三 75% */if(GAMEDIFF===2&&boss.kind==='mirror'&&boss.phases[3]){const L=boss.phases[3];L.splice(4,0,mRiftFast);L.splice(9,0,mRiftFast);L.splice(14,0,mRiftFast);L.push(mRiftFast);L.splice(7,0,mRiftRing);const cb=boss.phases[0].find(fn=>fn.name==='combo');if(cb)L.splice(12,0,function mCombo1(b,t){if(t===0){const p=b.phase;b.phase=0;try{return cb(b,t);}finally{b.phase=p;}}return cb(b,t);}); /* 第一階段的三連斬（金光可彈反） */} /* 極難第四階段：多一招快速裂空斬 */MCL=null; /* 極難：血量 +50%；鏡中銀影直接第三階段、卡塔薇娜直接第二階段（血量不減） */XDQ=[];
+  D=DIFFS[diffI];bossSel=i;P=newPlayer();boss=BOSSES[i]();curCol=boss.col;if(GAMEDIFF>=1){boss.mhp=boss.hp=Math.round(boss.mhp*1.5);boss.ghostHp=boss.hp;}if(GAMEDIFF===2)boss.xStart=boss.kind==='mirror'?2:boss.kind==='katavina'?1:null;if(GAMEDIFF===2){if(boss.kind==='mirror')boss.phaseAt=[1,1,2/3,1/3]; /* 第三／四／五階段血量均分三等份 */if(boss.kind==='katavina')boss.phaseAt=[1,.75];} /* 極難血量分線：鏡中銀影 第三階段 30%／第四 70%；卡塔薇娜 第二 25%／第三 75% */if(GAMEDIFF===2&&boss.kind==='mirror'&&boss.phases[3]){const L=boss.phases[3];L.splice(4,0,mRiftFast);L.splice(9,0,mRiftFast);L.splice(14,0,mRiftFast);L.push(mRiftFast);L.splice(7,0,mRiftRing);const cb=boss.phases[0].find(fn=>fn.name==='combo');if(cb)L.splice(12,0,function mCombo1(b,t){if(t===0){const p=b.phase;b.phase=0;try{return cb(b,t);}finally{b.phase=p;}}return cb(b,t);}); /* 第一階段的三連斬（金光可彈反） */boss.phases[4]=L.slice(); /* 第五階段：暫時沿用第四階段招式 */}P5SNAP=null;P5ST=[];P5CA=null;P5CP=[]; /* 極難第四階段：多一招快速裂空斬 */MCL=null; /* 極難：血量 +50%；鏡中銀影直接第三階段、卡塔薇娜直接第二階段（血量不減） */XDQ=[];
   bullets=[];lasers=[];strikes=[];aoes=[];parts=[];fx=[];pops=[];ghosts=[];trail=[];weather=[];pqi=[];pshots=[];PWP=[];PWT=[];if(typeof CLONES!=='undefined'){CLONES=[];CLONE_POOL=[];}if(typeof SNH!=='undefined')SNH=[];crescents=[];scars=[];camK=0;execT=0;
   for(const c of snapPool())c.used=false;
   stats={time:0,parries:0,hits:0,pots:0,books:0,deaths:0};state='fight';introT=0;endT=0;paused=false;bgL=0;
@@ -2602,7 +2636,7 @@ function update(){
   updStrikes();updAoes();
   // 子彈
   const c=pc();
-  xdFlush();const KVB=!!(boss&&boss.kind==='katavina');for(const q of bullets){q.t++;if(!KVB)q.life--; /* 卡塔薇娜：彈幕不會自己消失，飛到地圖外才移除 */
+  xdFlush();if(boss&&boss.p5&&!boss.dead&&state==='fight'){if(!P5CP.length)mP5Pos();mP5CloneAtk();}const KVB=!!(boss&&boss.kind==='katavina');for(const q of bullets){q.t++;if(!KVB)q.life--; /* 卡塔薇娜：彈幕不會自己消失，飛到地圖外才移除 */
     if(q.orb){const o=q.orb;o.r+=o.vr;o.a+=o.w/Math.max(40,o.r);q.vx=o.cx+Math.cos(o.a)*o.r-q.x;q.vy=o.cy+Math.sin(o.a)*o.r-q.y;} /* 螺旋外擴 */
     if(q.turn){const a=Math.atan2(q.vy,q.vx)+q.turn,s=Math.hypot(q.vx,q.vy);q.vx=Math.cos(a)*s;q.vy=Math.sin(a)*s;}
     if(q.acc!==1){q.vx*=q.acc;q.vy*=q.acc;}
@@ -2726,6 +2760,7 @@ function kvGlassDraw(ox,oy){if(!KV_GLASS.length)return;g.save();for(const q of K
     if((frameN+q.id)%46<3){g.globalAlpha=fa;g.fillStyle='#ffffff';g.fillRect(-1,-1,2,2);} // 反光閃一下
     g.restore();}g.restore();}
 function drawBG(){
+  if(boss&&boss.p5&&P5SNAP){mP5BG();return;} /* 第五階段背景 */
   if(boss&&boss.map==='palace'){drawPalaceBG();return;}
   const th=THEMES[boss?boss.song:'mirror'],n=th.length,l=clamp(bgL,0,n-1),i0=Math.floor(l),fr=l-i0,i1=Math.min(n-1,i0+1);
   const layers=[[th[i0],1],[th[i1],fr]];
@@ -2743,6 +2778,7 @@ function drawBG(){
   const tint=fr>.5?th[i1].tint:th[i0].tint;if(tint){g.fillStyle=tint;g.fillRect(0,0,W,H);}
   if(th[i1].abyss&&fr>0){if(Math.random()<.006)abyssFlash=12;if(abyssFlash>0){abyssFlash--;g.fillStyle=`rgba(255,255,255,${abyssFlash/12*.22*fr})`;g.fillRect(0,0,W,H);}}
   if(th[i1].crack&&fr>0){g.globalAlpha=fr*(.24+.05*Math.sin(frameN/20));g.drawImage(CRACK,0,0);g.globalAlpha=1;}
+  if(boss&&boss.p5&&!P5SNAP){P5SNAP=mk(W,H);P5SNAP.getContext('2d').drawImage(g.canvas,0,0);P5T=0;mP5BG();} /* 進第五階段：先存下舊背景給劈開動畫用 */
 }
 function drawCelestial(t,x,y){
   const R=36;
@@ -2861,7 +2897,7 @@ function drawPlayer(){
   {const la_=leanOf(p);if(p.hfH>0||p.hfF>0){if(p.hfH>0)p.hfH--;else p.hfF--;const a_=p.hfH>0?1:p.hfF/p.hfFm,sn=snapRig(out,'#7dff9a');g.save();g.globalAlpha=a_;for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])g.drawImage(sn,Math.round(p.rx)-rg.ox+ox,Math.round(p.ry)-rg.oy+oy);g.restore();sn.used=false;} /* 被治癒：綠色輪廓（回血球 0.05 秒＋0.3 秒淡出；藥水／治癒書右鍵 0.4 秒＋0.6 秒淡出） */
   if(p.healUp>0){p.healUp--;const k=p.healUp/p.healUpM,u=1-k,bx=p.rx,by=p.ry-6-u*44; /* 向上的綠光（藥水／治癒書右鍵，1 秒）並淡出 */
     gg.save();gg.globalAlpha=k*.7;const gr=gg.createLinearGradient(0,by-40,0,by+6);gr.addColorStop(0,'rgba(125,255,154,0)');gr.addColorStop(.6,'rgba(125,255,154,.8)');gr.addColorStop(1,'rgba(125,255,154,0)');gg.fillStyle=gr;gg.fillRect(bx-9,by-40,18,46);gg.fillStyle=gr;gg.globalAlpha=k*.35;gg.fillRect(bx-4,by-70,8,76);gg.restore();
-    g.save();g.globalAlpha=k;g.fillStyle='#b8ffd0';for(const ox of [-6,-2,3,7])g.fillRect(Math.round(bx+ox),Math.round(by-14-(ox+8)%5*3-u*8),1,6);g.restore();}if(!blink)drawRigLean(rg,out,p.rx,p.ry,la_);}
+    g.save();g.globalAlpha=k;g.fillStyle='#b8ffd0';for(const ox of [-6,-2,3,7])g.fillRect(Math.round(bx+ox),Math.round(by-14-(ox+8)%5*3-u*8),1,6);g.restore();}if(!blink){const p5_=boss&&boss.p5&&!boss.dead;if(p5_){const sw=snapRig(out,'#ffffff');for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])drawRigLean(rg,sw,p.rx+ox,p.ry+oy,la_);sw.used=false;}drawRigLean(rg,out,p.rx,p.ry,la_);if(p5_){const sb=snapRig(out,'#000000');g.save();g.globalAlpha=.6;drawRigLean(rg,sb,p.rx,p.ry,la_);g.restore();sb.used=false;}}} /* 第五階段：玩家變暗＋白色輪廓 */
   if(p.stun>0){for(let i=0;i<3;i++){const a=frameN/8+i*TAU/3;gg.fillStyle='#ffe9a8';gg.fillRect(Math.round(p.rx+Math.cos(a)*7),Math.round(p.ry-40+Math.sin(a)*2),2,2);}}
   { // 武器拖尾（一般 20%／拔刀斬 100%／怒氣 50%）
     let seg=null;if(p.weapon==='gun'&&p.muzzleW){const h=[p.rx+p.handL[0]*p.face,p.ry+p.handL[1]];seg=[h,p.muzzleW];}else if(!p.sheathed||p.sw)seg=bladeCurve(p,6);
@@ -3120,7 +3156,7 @@ function render(){
     const sx=shake>0?rnd(-shake,shake):0,sy=shake>0?rnd(-shake,shake):0;shake*=.86;if(shake<.3)shake=0;
     camK*=.8;g.save();gg.save();calcView();g.imageSmoothingEnabled=false;gg.imageSmoothingEnabled=false;
     if(VZ!==1){g.scale(VZ,VZ);gg.scale(VZ,VZ);}KV_CAM=[Math.round(-VX0+sx-camK),Math.round(-VY0+sy)];g.translate(Math.round(-VX0+sx-camK),Math.round(-VY0+sy));gg.translate(Math.round(-VX0+sx-camK),Math.round(-VY0+sy));
-    drawWorld();kvPullPost();kvCbWarpPost();snWarpPost();kvPilPost();mRiftPost();kvRockPost();drawScars();drawLastRing();drawMirror();drawAoes();drawLasers();drawGhosts();kvDarkOverlay();kvPilDarkDraw();kvCirclesDraw();kvChainDraw();if(typeof wpnHolePre==='function')wpnHolePre();drawBoss();drawMcl();kvEyeDots();kvPrEnhDraw();kvCpDraw();kvCpWreckDraw(false);kvCpWreckDraw(true);kvMobsDraw();kvMobsDrawTop();snHsDraw();kvP3FxDraw();kvRockDraw();kvCbFxDraw();kvHandCirclesDraw();kvPullDraw();kvPillarsDraw();kvPrOutDraw();wpnDraw();kvBeamDraw();if(!(boss&&boss.tl&&boss.tl.mode==='alone')&&!kvStarOn())kvPrinDraw();kvBHDraw();mpDrawRemotes();if(KV_DARK>.01)g.filter=`brightness(${(1-KV_DARK).toFixed(3)})`;kvChairDraw();drawPlayer();g.filter='none';snSmokeDraw();kvArenaDraw();kvStarCover();if(kvStarOn()&&!(boss.tl&&boss.tl.mode==='alone'))kvPrinDraw(); /* 星空期間：皇女法陣畫在星空上面 */kvCosmosDraw();drawTrail();drawBullets();drawParts();riftWarpPost();drawFX();drawLock();
+    drawWorld();kvPullPost();kvCbWarpPost();snWarpPost();kvPilPost();mRiftPost();kvRockPost();drawScars();drawLastRing();drawMirror();drawAoes();drawLasers();drawGhosts();kvDarkOverlay();kvPilDarkDraw();kvCirclesDraw();kvChainDraw();if(typeof wpnHolePre==='function')wpnHolePre();drawBoss();drawMcl();drawP5Clones();kvEyeDots();kvPrEnhDraw();kvCpDraw();kvCpWreckDraw(false);kvCpWreckDraw(true);kvMobsDraw();kvMobsDrawTop();snHsDraw();kvP3FxDraw();kvRockDraw();kvCbFxDraw();kvHandCirclesDraw();kvPullDraw();kvPillarsDraw();kvPrOutDraw();wpnDraw();kvBeamDraw();if(!(boss&&boss.tl&&boss.tl.mode==='alone')&&!kvStarOn())kvPrinDraw();kvBHDraw();mpDrawRemotes();if(KV_DARK>.01)g.filter=`brightness(${(1-KV_DARK).toFixed(3)})`;kvChairDraw();drawPlayer();g.filter='none';snSmokeDraw();kvArenaDraw();kvStarCover();if(kvStarOn()&&!(boss.tl&&boss.tl.mode==='alone'))kvPrinDraw(); /* 星空期間：皇女法陣畫在星空上面 */kvCosmosDraw();drawTrail();drawBullets();drawParts();riftWarpPost();drawFX();drawLock();
     g.restore();gg.restore();
     kvBHPost();kvRingPost();kvShieldPost();kvStarEdgePost();kvSuckPost();kvBHTop();kvContrast();kvPrSpot();kvArFlamesTop();kvPrTop();kvSwordsTop();kvLightFx(); // 黑洞周圍扭曲＋扭曲環（畫在整個場景上）
     // 暗角（越靠近 Boss 越壓迫；困難三階有心跳脈動）
@@ -3954,11 +3990,11 @@ function drawHUD(){
     R(x0-3,y0-3,bw+6,12,'#08080c');R(x0-2,y0-2,bw+4,1,'#8a8a9a');R(x0-2,y0+8,bw+4,1,'#3a3a46');
     const sb=b.kind==='katavina'&&b.starFx&&!b.dead; /* 星空期間：Boss 血條變成紫色外框＋移動的星空，看不到剩餘血量 */
     if(sb){const ST=kvStars();cx.save();cx.shadowColor='#c46aff';cx.shadowBlur=10*S;R(x0-2,y0-2,bw+4,11,'#c46aff');cx.restore(); /* 紫色外框（發光） */R(x0-1,y0-1,bw+2,9,'#08040f');R(x0,y0,bw,7,'#120826');{cx.save();cx.beginPath();cx.rect(Math.round(x0*S),Math.round(y0*S),Math.round(bw*S),Math.round(7*S));cx.clip();const gx=x0*S-((frameN*1.2)%(bw*S)),gr=cx.createLinearGradient(gx,0,gx+bw*S*2,0);for(let k=0;k<=8;k++)gr.addColorStop(k/8,k%2?'#22104a':'#0a0518');cx.fillStyle=gr;cx.fillRect(x0*S,y0*S,bw*S,7*S);for(let k=0;k<70;k++){const sx=x0*S+((k*137.5+frameN*(.4+(k%5)*.15))%(bw*S)),sy=y0*S+((k*53)%Math.floor(7*S)),br=(Math.sin(frameN*.15+k)+1)/2,ps=Math.max(1,Math.round(S*(k%4===0?.8:.45)));cx.fillStyle=br>.55?'#d8ccf0':'#8f7ac0';cx.fillRect(Math.round(sx),Math.round(sy),ps,ps);}cx.restore();} /* 星雲＋移動的星星 */if(false){cx.save();cx.beginPath();cx.rect(Math.round(x0*S),Math.round(y0*S),Math.round(bw*S),Math.round(7*S));cx.clip();cx.imageSmoothingEnabled=false;const ox=x0*S-((frameN*.6)%ST.width),oy=y0*S-((frameN*.12)%ST.height);for(let k=-1;k<=Math.ceil(bw*S/ST.width)+1;k++)for(const dy of [0,ST.height])cx.drawImage(ST,ox+k*ST.width,oy+dy-ST.height*0);cx.globalCompositeOperation='lighter';cx.globalAlpha=.6;for(let k=-1;k<=Math.ceil(bw*S/ST.width)+1;k++)cx.drawImage(ST,ox*1.3+k*ST.width,oy);cx.restore();}cx.shadowColor='#c46aff';cx.shadowBlur=8*S;R(x0-2,y0-2,bw+4,1,'#e0c0ff');R(x0-2,y0+8,bw+4,1,'#c46aff');cx.shadowBlur=0;}
-    else{R(x0,y0,bw,7,'#1a0a0e');R(x0,y0,bw*b.ghostHp/b.mhp,7,'#f0e0e0');}
-    if(sb){}else if(b.kind==='mirror')drawBossFireBar(b,x0,y0,bw*b.hp/b.mhp);
+    else{R(x0,y0,bw,7,'#1a0a0e');R(x0,y0,bw*hpDisp(b,b.ghostHp),7,'#f0e0e0');}
+    if(sb){}else if(b.kind==='mirror')drawBossFireBar(b,x0,y0,bw*hpDisp(b,b.hp));
     else{const col=b.inv>0?'#555':b.col;cx.shadowColor=col;cx.shadowBlur=8*S;R(x0,y0,bw*b.hp/b.mhp,7,col);cx.shadowBlur=0;
     R(x0,y0,bw*b.hp/b.mhp,1,'rgba(255,255,255,.4)');}
-    if(!sb)for(const t of b.phaseAt){R(x0+bw*t-1,y0-3,2,13,'#d8d8e0');}
+    if(!sb)for(const t0 of b.phaseAt){const t=hpDispT(b,t0);if(t===null)continue;R(x0+bw*t-1,y0-3,2,13,'#d8d8e0');}
     if(b.kind==='katavina'&&b.shield>0&&(b.phase|0)===0){R(x0,y0-7,bw,3,'#0c1a22');cx.shadowColor='#c080ff';cx.shadowBlur=6*S;R(x0,y0-7,bw*b.shield/b.mshield,3,'#dcb8ff');cx.shadowBlur=0;} /* 護盾條 */
     // 圖示：鏡中銀影頭像（一二階段／三階段／四階段），底下有隨階段變強的閃爍光暈；四階段眼睛冒白火
     if(b.kind==='mirror'&&BICON[0].complete){drawBossIcon(b,x0-22,y0+2);}
@@ -4339,7 +4375,7 @@ function mpDrawRemotes(){if(!MP.on)return;
   for(const v of MP.vshots){g.globalAlpha=Math.min(1,v.life/10)*.8*.7;g.strokeStyle=MPCSS[v.c]||'#fff';g.lineWidth=1;g.beginPath();g.moveTo(v.x,v.y);g.lineTo(v.x-v.vx*.8,v.y-v.vy*.8);g.stroke();}g.globalAlpha=1;
   for(const id in MP.robj){const o=MP.robj[id];if(o.dead){if(o.deadT<180)mpDrawCorpse(o,rigFor(o.slot||0),o.pal,o.deadT);continue;}
     if(o.swLAt!==undefined)o.swLA=o.swLA===undefined?o.swLAt:o.swLA+angDiff(o.swLA,o.swLAt)*.5;
-    const rg=rigFor(o.slot||0),out=rg.render(x=>drawPlayerRig(x,o,o.pal));o.dashDir=Math.sign(o.vx)||o.face;drawRigLean(rg,out,o.rx,o.ry,leanOf(o));
+    const rg=rigFor(o.slot||0),out=rg.render(x=>drawPlayerRig(x,o,o.pal));o.dashDir=Math.sign(o.vx)||o.face;{const p5_=boss&&boss.p5&&!boss.dead,la_=leanOf(o);if(p5_){const sw=snapRig(out,'#ffffff');for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])drawRigLean(rg,sw,o.rx+ox,o.ry+oy,la_);sw.used=false;}drawRigLean(rg,out,o.rx,o.ry,la_);if(p5_){const sb=snapRig(out,'#000000');g.save();g.globalAlpha=.6;drawRigLean(rg,sb,o.rx,o.ry,la_);g.restore();sb.used=false;}}
     {const L=o.rclS||[],A=o.rcl=o.rcl||[];A.length=Math.min(A.length,L.length); /* 其他人法杖的分身 */
       for(let i=0;i<L.length;i++){const v=L[i];let c=A[i];if(!c){c=A[i]=newPlayer();c.isClone=true;c.x=v[0];c.y=v[1];c.rx=Math.round(c.x+c.w/2);c.ry=c.y+c.h;c.hair=makeChain(9,c.rx,c.ry-40);c.wtr=[];}
         if(c._sv!==v){c._sv=v;c._age=0;}else c._age=Math.min(6,(c._age||0)+1);const tx=v[0]+v[2]*c._age,ty=Math.min(GROUND-c.h,v[1]+v[3]*c._age);if(Math.hypot(tx-c.x,ty-c.y)>200){c.x=tx;c.y=ty;}else{c.x+=(tx-c.x)*.5;c.y+=(ty-c.y)*.5;}
@@ -4469,7 +4505,7 @@ const DICT={'銀刃安魂曲 開發版 v2':'Silver Requiem — Dev Build v2','�
   '無敵模式':'God mode','自動瞄準':'Aimbot','生命已補滿':'Health restored','跳到第 ':'Jumped to phase ',' 階段':'','用法：/phase 1~4':'Usage: /phase 1~4','未知指令：':'Unknown command: ',
   'Boss 血條已清空，進入最終招':'Boss HP emptied — final stand begins','Boss 血條已清空':'Boss HP emptied','跳過最終招':'Final stand skipped','目前沒有可清空的 Boss':'No boss to clear','怒氣已回滿':'Rage refilled','請先進入戰鬥':'Enter a battle first',
   '補血藥水無冷卻':'No potion cooldown','手機介面':'Mobile UI','多人模式中只有房主能用 /phase、/kill':'Only the host can use /phase and /kill in multiplayer','多人模式沒有怒氣':'No rage in multiplayer',
-  '選擇 Boss':'Choose a Boss','音樂欣賞':'Music Room','▶ 播放':'▶ Play','❚❚ 暫停':'❚❚ Pause','■ 停止':'■ Stop','載入中…':'Loading…','主選單':'Main Menu','第一階段':'Phase I','第二階段':'Phase II','第三階段':'Phase III','第四階段':'Phase IV','最終謝幕':'Final Curtain','觀戰中 · 左鍵切換':'Spectating · Click to switch','左鍵：觀戰其他玩家':'Click: spectate a teammate','難度':'Difficulty','普通':'Normal','困難':'Hard','極難':'Extreme','開發中':'In development','彈幕密集度 ×2、Boss 最大血量 +50%':'2× bullet density, boss max HP +50%','標準難度':'Standard difficulty','操作說明':'Controls','左右移動（連按兩下：閃避）':'Move (double-tap: dodge)','閃避':'Dodge','空白鍵 / W':'Space / W','跳躍、飛行':'Jump / fly','滑鼠左鍵':'Left mouse','攻擊（刀）／射擊（槍）':'Slash (katana) / shoot (gun)','滑鼠右鍵 / F':'Right mouse / F','振刀（黃光攻擊可彈反，紅光不行）':'Parry (yellow flashes only, not red)','切換刀／手槍':'Switch katana / gun','換彈':'Reload','補血藥水':'Healing potion','聊天／指令（T 或 /，↑ 叫回上一句，輸入 /help）':'Chat / commands (T or /, ↑ recalls last, /help)','暫停':'Pause','鏡中銀影':'Silver Reflection','敬請期待':'Coming soon','？？？':'???','— 撐過 30 秒 —':'— Survive 30 seconds —','復活倒數 ':'Respawn in ','全員陣亡':'PARTY WIPED','清空Boss血條':'empty boss HP','藥水無冷卻':'no potion CD',
+  '選擇 Boss':'Choose a Boss','音樂欣賞':'Music Room','▶ 播放':'▶ Play','❚❚ 暫停':'❚❚ Pause','■ 停止':'■ Stop','載入中…':'Loading…','主選單':'Main Menu','第一階段':'Phase I','第二階段':'Phase II','第三階段':'Phase III','第四階段':'Phase IV','最終謝幕':'Final Curtain','觀戰中 · 左鍵切換':'Spectating · Click to switch','左鍵：觀戰其他玩家':'Click: spectate a teammate','難度':'Difficulty','普通':'Normal','困難':'Hard','極難':'Extreme','開發中':'In development','彈幕密集度 ×2、Boss 最大血量 +50%':'2× bullet density, boss max HP +50%','更加具有挑戰性':'Even more challenging','標準難度':'Standard difficulty','操作說明':'Controls','左右移動（連按兩下：閃避）':'Move (double-tap: dodge)','閃避':'Dodge','空白鍵 / W':'Space / W','跳躍、飛行':'Jump / fly','滑鼠左鍵':'Left mouse','攻擊（刀）／射擊（槍）':'Slash (katana) / shoot (gun)','滑鼠右鍵 / F':'Right mouse / F','振刀（黃光攻擊可彈反，紅光不行）':'Parry (yellow flashes only, not red)','切換刀／手槍':'Switch katana / gun','換彈':'Reload','補血藥水':'Healing potion','聊天／指令（T 或 /，↑ 叫回上一句，輸入 /help）':'Chat / commands (T or /, ↑ recalls last, /help)','暫停':'Pause','鏡中銀影':'Silver Reflection','敬請期待':'Coming soon','？？？':'???','— 撐過 30 秒 —':'— Survive 30 seconds —','復活倒數 ':'Respawn in ','全員陣亡':'PARTY WIPED','清空Boss血條':'empty boss HP','藥水無冷卻':'no potion CD',
   '無敵':'god','補滿':'heal','跳階段':'phase','手機介面':'mobile UI','：開':': ON','：關':': OFF','此瀏覽器不支援全屏：iPhone 請用「分享 → 加入主畫面」再開啟':'Fullscreen not supported here. On iPhone use Share → Add to Home Screen'};
 const DICTK=Object.keys(DICT).sort((a,b)=>b.length-a.length);
 function tr(t){t=String(t);if(LANG==='zhs')return toZhs(t);if(LANG!=='en')return t;for(const k of DICTK)if(t.includes(k))t=t.split(k).join(DICT[k]);return t;}
@@ -5050,7 +5086,7 @@ function tmUI(){const r=document.getElementById('tmenu');if(!r)return;if(TM._lp!
   document.getElementById('tMvN').textContent=Math.round((music.on?musicVol:0)*100);document.getElementById('tSvN').textContent=Math.round(sfxVol*100);
   for(const b of r.querySelectorAll('[data-lang]'))b.classList.toggle('sel',b.dataset.lang===LANG||(LANG==='zhs'&&b.dataset.lang==='zh'));
   for(const b of r.querySelectorAll('#tBoss .d'))b.classList.toggle('sel',+b.dataset.d===GAMEDIFF);
-  const dn=document.getElementById('tDNote');if(dn)dn.textContent=tr(GAMEDIFF===2?'彈幕兩倍並加密、Boss 最大血量 +50%、直接從後段階段開始':GAMEDIFF===1?'彈幕密集度 ×2、Boss 最大血量 +50%':'標準難度');}
+  const dn=document.getElementById('tDNote');if(dn)dn.textContent=tr(GAMEDIFF===2?'更加具有挑戰性':GAMEDIFF===1?'彈幕密集度 ×2、Boss 最大血量 +50%':'標準難度');}
 (function(){const root=document.createElement('div');root.id='tmenu';root.innerHTML=`
 <style>
 #tmenu{position:fixed;inset:0;pointer-events:none;z-index:4;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;user-select:none;-webkit-user-select:none}
@@ -5151,7 +5187,7 @@ html[lang=en] #tmenu .tlogo .en{display:none}html[lang=en] #tmenu .tlogo .zh{fon
   document.body.appendChild(root);const $=id=>document.getElementById(id);
   $('tSingle').onclick=()=>tmSingle();
   $('tMulti').onclick=()=>{try{audioInit();}catch(e){}MP.open=true;mpUI();tmUI();};
-  {const TRK=[['主選單','Main Menu'],['第一階段','Phase I'],['第二階段','Phase II'],['第三階段','Phase III'],['第四階段','Phase IV'],['最終謝幕','Final Curtain'],['皇女・第一階段','Katavina I'],['皇女・第二階段','Katavina II'],['皇女・第三階段','Katavina III',9],['皇女・第三階段 無歌詞','Katavina III (Instrumental)',10],['無主帝國','Masterless Empire',11],['昔日黃昏','Bygone Twilight',12]],L=$('tMusList');
+  {const TRK=[['主選單','Main Menu'],['第一階段','Phase I'],['第二階段','Phase II'],['第三階段','Phase III'],['第四階段','Phase IV'],['最終謝幕','Final Curtain'],['皇女・第一階段','Katavina I'],['皇女・第二階段','Katavina II'],['皇女・第三階段','Katavina III',9],['皇女・第三階段 無歌詞','Katavina III (Instrumental)',10],['無主帝國','Masterless Empire',11],['昔日黃昏','Bygone Twilight',12],['第五階段','Phase V',13]],L=$('tMusList');
     TRK.forEach((n,i)=>{if(n[2]===undefined)n[2]=i;}); /* n[2]：實際播放的音檔編號（第三階段兩首用原檔） */
     const rDur=id=>{const b=SMP.buf[id];return b?b.duration:0;},tIdx=id=>TRK.findIndex(n=>n[2]===id);
     const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
