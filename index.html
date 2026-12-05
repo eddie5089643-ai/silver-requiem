@@ -1280,12 +1280,19 @@ function mTimeStop(b,t){ /* 時停・終焉：五芒星高速移動，第一圈�
       if(t2>w+30){q.al-=.08;if(q.al<=0)q.st=2;}}
     if(j>=b.tsO.length&&b.tsC.every(q=>q.st===2)){b.tsC=[];}}
   if(k>=K0&&!b.tsC.length){b.ts=0;b.tsK=0;return true;}return false;}
-function mFold(b,t){ /* 空間摺疊：邊界縮到一半 3 秒再彈回；圈外分身加快揮刀 */
-  if(t===0){p5Reset(b);b.fly=true;b.flying=true;SFX.glint&&SFX.glint();ring(b.x,b.y-24,'#ffffff',10,50);}
-  const T1=40,T2=T1+180,T3=T2+40;b.p5k=t<T1?lerp(1,.5,ease(t/T1)):t<T2?.5:t<T3?lerp(.5,1,ease((t-T2)/40)):1;b.fold=t>=T1&&t<T2;
+function mFold(b,t){ /* 空間摺疊：邊界縮到一半；縮小期間 Boss 輪流：開槍（10 發，每發 5 或 3 顆小角度扇形）→ 第一階段追玩家揮刀 → 再開槍 → 再揮刀；打完邊界彈回。圈外分身加快揮刀 */
+  if(t===0){p5Reset(b);b.fdQ=['gun','cmb','gun','cmb'];b.fdP=0;b.fdT=0;b.fdR=0;b.fly=true;b.flying=true;SFX.glint&&SFX.glint();ring(b.x,b.y-24,'#ffffff',10,50);}
+  const T1=40;if(t<T1){b.p5k=lerp(1,.5,ease(t/T1));return false;}
   if(t===T1){addShake(10);flash=.4;flashCol='255,255,255';SFX.rift();}
-  if(t>=T1&&t<T2&&(t-T1)%45===0){const c=pc(),a=Math.atan2(c.y-(b.y-24),c.x-b.x),ox=(b.x+c.x)/2,oy=(b.y-24+c.y)/2;p5Cut(b,ox,oy,a+rnd(-.25,.25),Math.min(300,Math.hypot(c.x-b.x,c.y-b.y+24)/2+120),20);SFX.peril();}
-  if(t>=T3&&!(b.p5sl&&b.p5sl.length)){b.p5k=1;b.fold=false;b.fdL=[];b.fly=false;b.flying=false;return true;}return false;}
+  const m=b.fdQ&&b.fdQ[b.fdP];
+  if(m){b.p5k=.5;b.fold=true;const done=m==='gun'?fdGun(b,b.fdT++):fdCmb(b,b.fdT++);if(done){b.fdP++;b.fdT=0;b.sw=null;b.dashing=false;}return false;}
+  b.fold=false;const r=b.fdR++;b.p5k=lerp(.5,1,ease(Math.min(1,r/40)));
+  if(r>=40){b.p5k=1;b.fly=false;b.flying=false;b.weapon='katana';return true;}return false;}
+function fdGun(b,t){const c=pc();if(t===0){b.weapon='gun';b.sheathed=true;b.fly=true;b.flying=true;b.fdSd=b.x<c.x?-1:1;b.fdN=0;}
+  b.x=lerp(b.x,c.x+b.fdSd*260,.06);b.y=lerp(b.y,c.y-40,.06);b.face=Math.sign(c.x-b.x)||b.face;const a=Math.atan2(c.y-(b.y-24),c.x-b.x);b.gunLA=toLA(b,a);
+  if(t>=20&&(t-20)%9===0&&b.fdN<10){b.fdN++;const n=Math.random()<.5?5:3,sp=.09;for(let i=0;i<n;i++)shot(b.x,b.y-24,a+(i-(n-1)/2)*sp,6.5,{__tw:1,shape:'tracer',r:3,dmg:24,life:240,col:'#b8a0ff'});SFX.gun();b.recoil=3;fx.push({type:'muzzle',x:b.x+Math.cos(a)*20,y:b.y-24+Math.sin(a)*20,a,life:6,max:6});}
+  return t>=20+9*10+20;}
+function fdCmb(b,t){const cb=(b.phases[3]||[]).find(fn=>fn.name==='mCombo1')||(b.phases[0]||[]).find(fn=>fn.name==='combo');if(!cb)return true;if(t===0){b.weapon='katana';b.sheathed=false;b.fly=false;b.flying=false;}return cb(b,t)||t>360;} /* 第一階段的追玩家三連斬 */
 function mHalf(b,t){ /* 斷界（新版）：邊界內左右兩邊輪流閃預警 5 次（同邊最多連 2 次），每次閃完 1 秒後那半邊爆出大量隨機方向的小裂空斬＋幾道裂空斬（不會越過中線） */
   if(t===0){p5Reset(b);b.fly=true;b.flying=true;b.fdS=[];let last=0,run=0;for(let i=0;i<5;i++){let sd=Math.random()<.5?-1:1;if(sd===last&&run>=2)sd=-sd;run=sd===last?run+1:1;last=sd;b.fdS.push({sd,at:20+i*30});}SFX.glint&&SFX.glint();}
   const cc=b.p5c||{x:b.x,y:b.y-24},R=p5R(b);b.vx=b.vy=0;
