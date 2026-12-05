@@ -1275,7 +1275,13 @@ function mTimeStop(b,t){ /* 時停・終焉：五芒星高速移動，第一圈�
         if(q.t>41){q.bt=null;q.al-=.06;if(q.al<=0)q.st=2;}}}
     if(j>=b.tsO.length&&b.tsC.every(q=>q.st===2)){b.tsC=[];}}
   if(k>=K0&&!b.tsC.length){b.ts=0;b.tsK=0;return true;}return false;}
-function mFold(b,t){ /* 空間摺疊：邊界內左右兩邊輪流閃預警 5 次（同邊最多連 2 次），每次閃完 1 秒後那半邊爆出大量隨機方向的小裂空斬＋幾道裂空斬（不會越過中線） */
+function mFold(b,t){ /* 空間摺疊：邊界縮到一半 3 秒再彈回；圈外分身加快揮刀 */
+  if(t===0){p5Reset(b);b.fly=true;b.flying=true;SFX.glint&&SFX.glint();ring(b.x,b.y-24,'#ffffff',10,50);}
+  const T1=40,T2=T1+180,T3=T2+40;b.p5k=t<T1?lerp(1,.5,ease(t/T1)):t<T2?.5:t<T3?lerp(.5,1,ease((t-T2)/40)):1;b.fold=t>=T1&&t<T2;
+  if(t===T1){addShake(10);flash=.4;flashCol='255,255,255';SFX.rift();}
+  if(t>=T1&&t<T2&&(t-T1)%45===0){const c=pc(),a=Math.atan2(c.y-(b.y-24),c.x-b.x),ox=(b.x+c.x)/2,oy=(b.y-24+c.y)/2;p5Cut(b,ox,oy,a+rnd(-.25,.25),Math.min(300,Math.hypot(c.x-b.x,c.y-b.y+24)/2+120),20);SFX.peril();}
+  if(t>=T3&&!(b.p5sl&&b.p5sl.length)){b.p5k=1;b.fold=false;b.fdL=[];b.fly=false;b.flying=false;return true;}return false;}
+function mHalf(b,t){ /* 斷界（新版）：邊界內左右兩邊輪流閃預警 5 次（同邊最多連 2 次），每次閃完 1 秒後那半邊爆出大量隨機方向的小裂空斬＋幾道裂空斬（不會越過中線） */
   if(t===0){p5Reset(b);b.fly=true;b.flying=true;b.fdS=[];let last=0,run=0;for(let i=0;i<5;i++){let sd=Math.random()<.5?-1:1;if(sd===last&&run>=2)sd=-sd;run=sd===last?run+1:1;last=sd;b.fdS.push({sd,at:20+i*30});}SFX.glint&&SFX.glint();}
   const cc=b.p5c||{x:b.x,y:b.y-24},R=p5R(b);b.vx=b.vy=0;
   for(const q of b.fdS){if(t===q.at){q.fl=1;SFX.peril();}if(t===q.at+60){q.boom=1;q.fl=0;const N=14;
@@ -1341,7 +1347,7 @@ function drawP5Clones(){const b=boss;if(!b||!b.p5||b.dead||!b.p5R)return;if(!P5C
     const f=atk?P5CA.f:(Math.sign((P?P.x:b.x)-x)||1),al=fa*(atk?1:Math.min(1,(d-R_)/80)*.85);
     g.save();g.globalAlpha=al;g.drawImage(sn[f],Math.round(x)-mRig3.ox,Math.round(y)-mRig3.oy);g.restore();gg.save();gg.globalAlpha=al*.35;gg.drawImage(sn[f],Math.round(x)-mRig3.ox,Math.round(y)-mRig3.oy);gg.restore();
     if(atk&&P5CA.t<16){gg.save();gg.globalAlpha=.5;gg.strokeStyle='#ffffff';gg.lineWidth=2;gg.beginPath();gg.moveTo(q.x,q.y-24);gg.lineTo(x,y-24);gg.stroke();gg.restore();}}}
-function runLastStand(b){const t=b.lt++;b.fly=true;b.flying=true;
+function runLastStand(b){const t=b.lt++,LT=b.p5pend?LAST_IN+1200:LAST_T; /* 極難（接第五階段）：最終謝幕 20 秒 */b.fly=true;b.flying=true;
   b.x=lerp(b.x,b.lc.x,.15);b.y=lerp(b.y,b.lc.y+24,.15);b.face=Math.sign(P.x-b.x)||1;
   // 鏡界：以 Boss 為中心、直徑為畫面寬兩倍的圓形邊界，玩家無法離開
   const cx=b.lc.x,cy=b.lc.y,e=Math.min(1,t/180),ease=1-Math.pow(1-e,3);b.lRc=Math.max(4,b.lR*ease);
@@ -1355,16 +1361,16 @@ function runLastStand(b){const t=b.lt++;b.fly=true;b.flying=true;
     if(t%3===0){const a=rnd(0,TAU),rr=b.lRc;parts.push({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr,vx:-Math.cos(a)*rnd(1,3),vy:-Math.sin(a)*rnd(1,3),life:30,max:30,col:'#ffffff',size:1,grav:0});}
     if(t>180&&t%6===0){const a=rnd(0,TAU);parts.push({x:b.x+Math.cos(a)*60,y:b.y-24+Math.sin(a)*60,vx:-Math.cos(a)*2,vy:-Math.sin(a)*2,life:28,max:28,col:'#e8e0ff',size:2,grav:0});}
     if(t===180){SFX.glint();addShake(6);flash=.4;flashCol='255,255,255';}
-    if(t===LAST_IN-1){flash=1;flashCol='255,255,255';addShake(14);SFX.roar();SFX.rift();chatSay('— 撐過 30 秒 —');}
+    if(t===LAST_IN-1){flash=1;flashCol='255,255,255';addShake(14);SFX.roar();SFX.rift();chatSay(b.p5pend?'— 撐過 20 秒 —':'— 撐過 30 秒 —');}
     return;}
   b.lns=b.lns||[];
-  if(t>=LAST_T){if(!b.lns.length){b.sw=null;if(b.p5pend)mEnterP5(b);else bossDie(b,true);}}
-  else{const q=Math.min(1,(t-LAST_IN)/(25*60)),per=Math.max(3,Math.round(lerp(52,3,Math.pow(q,.8)))),warn=Math.round(lerp(30,18,q));
+  if(t>=LT){if(!b.lns.length){b.sw=null;if(b.p5pend){if(!b.p5w)b.p5w=t;if(t-b.p5w>=180){b.p5w=0;mEnterP5(b);}}else bossDie(b,true);}} /* 砍完停 3 秒才切開背景 */
+  else{const q=Math.min(1,(t-LAST_IN)/((LT-LAST_IN)*.833)),per=Math.max(3,Math.round(lerp(52,3,Math.pow(q,.8)))),warn=Math.round(lerp(30,18,q));
     if(b.nextL===undefined||t>=b.nextL){const c=pc(),oa=rnd(0,TAU),orr=rnd(50,170),ox=b.x+Math.cos(oa)*orr,oy=b.y-24+Math.sin(oa)*orr,a=Math.atan2(c.y-oy,c.x-ox);b.lns.push({at:t+warn,a,x:ox,y:oy});b.nextL=t+per;b.lsw=(b.lsw||0)+1;if(b.lsw%10===0){const o0=rnd(0,TAU),nq=GAMEDIFF===1?6:4;for(let i=0;i<nq;i++)shot(b.x,b.y-24,o0+i*TAU/nq,3.2,{shape:'qi',r:12,dmg:34,life:230,col:'#ffffff'});SFX.qi();} // 每揮十刀：一圈圓形劍氣（普通 4 道／困難 6 道，隨機角度）
       b.sheathed=false;b.sw={cd:COMBO[b.lsw%3]};b.swLA=toLA(b,a)-(b.lsw%2?2.2:-1.4);
       fx.push({type:'tline',x:ox-Math.cos(a)*1500,y:oy-Math.sin(a)*1500,x2:ox+Math.cos(a)*1500,y2:oy+Math.sin(a)*1500,life:warn,max:warn,col:'#ff2e4a'});part(ox,oy,4,'#ffffff',1.5,14);
       if(per>=10||b.lsw%3===0)SFX.peril();}}
-  for(const l of b.lns)if(t===l.at){const fast=t>=LAST_T||(b.nextL-t)<10;strike({kind:'line',x:l.x,y:l.y,a:l.a,r:11,life:5,parry:false,dmg:52,b});fx.push({type:'rift',x:l.x,y:l.y,a:l.a,life:fast?18:34,max:fast?18:34});riftSparks(l.x,l.y,l.a,fast?10:26);
+  for(const l of b.lns)if(t===l.at){const fast=t>=LT||(b.nextL-t)<10;strike({kind:'line',x:l.x,y:l.y,a:l.a,r:11,life:5,parry:false,dmg:52,b});fx.push({type:'rift',x:l.x,y:l.y,a:l.a,life:fast?18:34,max:fast?18:34});riftSparks(l.x,l.y,l.a,fast?10:26);
     b.swLA=toLA(b,l.a)+(b.lsw%2?1.3:-1.6);b.bladeL=70;if(!fast||b.lsw%2===0)mGhost(b,'#ffffff');if(!fast)SFX.rift();else SFX.riftLite();addShake(fast?3:7);flash=Math.max(flash,fast?.06:.18);flashCol='255,255,255';l.done=true;}
   b.lns=b.lns.filter(l=>!l.done);}
 
@@ -2663,7 +2669,7 @@ const BOSSES=[makeMirror,makeKatavina];
 function startFight(i){
   chat.all=[];chat.log=[];chat.sc=0; /* 新的一場：聊天記錄重新開始 */
   KV_DEBRIS=[];KV_PL.cd=0;KV_PL.fx=null;KV_PL.suck=null;KV_CP_WRECK.length=0;KV_CH_DROP.length=0;KV_GLASS=[];KV_FB=null;KV_MOBS=[];KV_GIBS=[];KV_SHARDS=[];KV_SPOTA=0;KV_SPK=[];KV_SPKA=0;KV_SPKW=0;KV_VIG=.10;KV_DARK=0;KV_PDK=0;KV_PBG=0;KV_MOBOL=0;KV_RK=kvRkNew();KV_CBF={sc:[],ch:[]};KV_CORPSE=[];KV_FALL=[];if(boss)boss.starFx=null;{const pal=BOSSES[i]===makeKatavina;WW=pal?2700:3600;WH=pal?2700:1200;GROUND=pal?2600:1100;PLATS.length=0;PLATS.push(...(pal?kvGenPlats():PLATS_ALL.map(q=>Object.assign({},q))));} /* 宮殿地圖：正方形 2700×2700 */ // 宮殿地圖：寬 2700（原 1800 的 1.5 倍）、自己的平台
-  D=DIFFS[diffI];bossSel=i;P=newPlayer();boss=BOSSES[i]();curCol=boss.col;if(GAMEDIFF>=1){boss.mhp=boss.hp=Math.round(boss.mhp*1.5);boss.ghostHp=boss.hp;}if(GAMEDIFF===2)boss.xStart=boss.kind==='mirror'?2:boss.kind==='katavina'?1:null;if(GAMEDIFF===2){if(boss.kind==='mirror')boss.phaseAt=[1,1,2/3,1/3]; /* 第三／四／五階段血量均分三等份 */if(boss.kind==='katavina')boss.phaseAt=[1,.75];} /* 極難血量分線：鏡中銀影 第三階段 30%／第四 70%；卡塔薇娜 第二 25%／第三 75% */if(GAMEDIFF===2&&boss.kind==='mirror'&&boss.phases[3]){const L=boss.phases[3];L.splice(4,0,mRiftFast);L.splice(9,0,mRiftFast);L.splice(14,0,mRiftFast);L.push(mRiftFast);L.splice(7,0,mRiftRing);const cb=boss.phases[0].find(fn=>fn.name==='combo');if(cb)L.splice(12,0,function mCombo1(b,t){if(t===0){const p=b.phase;b.phase=0;try{return cb(b,t);}finally{b.phase=p;}}return cb(b,t);}); /* 第一階段的三連斬（金光可彈反） */boss.phases[4]=[mSever,mTimeStop,mFold,mSolo]; /* 映身已移除 */ /* 第五階段招式：斷界、映身、時停、空間摺疊、終焉獨奏 */}P5SNAP=null;P5ST=[];P5CA=null;P5CP=[]; /* 極難第四階段：多一招快速裂空斬 */MCL=null; /* 極難：血量 +50%；鏡中銀影直接第三階段、卡塔薇娜直接第二階段（血量不減） */XDQ=[];
+  D=DIFFS[diffI];bossSel=i;P=newPlayer();boss=BOSSES[i]();curCol=boss.col;if(GAMEDIFF>=1){boss.mhp=boss.hp=Math.round(boss.mhp*1.5);boss.ghostHp=boss.hp;}if(GAMEDIFF===2)boss.xStart=boss.kind==='mirror'?2:boss.kind==='katavina'?1:null;if(GAMEDIFF===2){if(boss.kind==='mirror')boss.phaseAt=[1,1,2/3,1/3]; /* 第三／四／五階段血量均分三等份 */if(boss.kind==='katavina')boss.phaseAt=[1,.75];} /* 極難血量分線：鏡中銀影 第三階段 30%／第四 70%；卡塔薇娜 第二 25%／第三 75% */if(GAMEDIFF===2&&boss.kind==='mirror'&&boss.phases[3]){const L=boss.phases[3];L.splice(4,0,mRiftFast);L.splice(9,0,mRiftFast);L.splice(14,0,mRiftFast);L.push(mRiftFast);L.splice(7,0,mRiftRing);const cb=boss.phases[0].find(fn=>fn.name==='combo');if(cb)L.splice(12,0,function mCombo1(b,t){if(t===0){const p=b.phase;b.phase=0;try{return cb(b,t);}finally{b.phase=p;}}return cb(b,t);}); /* 第一階段的三連斬（金光可彈反） */boss.phases[4]=[mHalf,mTimeStop,mFold,mSolo]; /* 斷界（新版，取代舊斷界）、時停、空間摺疊、原地隨機斬擊 */ /* 第五階段招式：斷界、映身、時停、空間摺疊、終焉獨奏 */}P5SNAP=null;P5ST=[];P5CA=null;P5CP=[]; /* 極難第四階段：多一招快速裂空斬 */MCL=null; /* 極難：血量 +50%；鏡中銀影直接第三階段、卡塔薇娜直接第二階段（血量不減） */XDQ=[];
   bullets=[];lasers=[];strikes=[];aoes=[];parts=[];fx=[];pops=[];ghosts=[];trail=[];weather=[];pqi=[];pshots=[];PWP=[];PWT=[];if(typeof CLONES!=='undefined'){CLONES=[];CLONE_POOL=[];}if(typeof SNH!=='undefined')SNH=[];crescents=[];scars=[];camK=0;execT=0;
   for(const c of snapPool())c.used=false;
   stats={time:0,parries:0,hits:0,pots:0,books:0,deaths:0};state='fight';introT=0;endT=0;paused=false;bgL=0;
