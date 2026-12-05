@@ -1294,15 +1294,16 @@ function fdGun(b,t){const c=pc();if(t===0){b.weapon='gun';b.sheathed=true;b.fly=
   if(t>=20&&(t-20)%9===0&&b.fdN<10){b.fdN++;const n=Math.random()<.5?5:3,sp=.09;for(let i=0;i<n;i++)shot(b.x,b.y-24,a+(i-(n-1)/2)*sp,6.5,{__tw:1,shape:'tracer',r:3,dmg:24,life:240,col:'#b8a0ff'});SFX.gun();b.recoil=3;fx.push({type:'muzzle',x:b.x+Math.cos(a)*20,y:b.y-24+Math.sin(a)*20,a,life:6,max:6});}
   return t>=20+9*10+20;}
 function fdCmb(b,t){const cb=(b.phases[3]||[]).find(fn=>fn.name==='mCombo1')||(b.phases[0]||[]).find(fn=>fn.name==='combo');if(!cb)return true;if(t===0){b.weapon='katana';b.sheathed=false;b.fly=false;b.flying=false;}return cb(b,t)||t>360;} /* 第一階段的追玩家三連斬 */
-function mHalf(b,t){ /* 斷界（新版）：邊界內左右兩邊輪流閃預警 5 次（同邊最多連 2 次），每次閃完 1 秒後那半邊爆出大量隨機方向的小裂空斬＋幾道裂空斬（不會越過中線） */
-  if(t===0){p5Reset(b);b.fly=true;b.flying=true;b.fdS=[];let last=0,run=0;for(let i=0;i<5;i++){let sd=Math.random()<.5?-1:1;if(sd===last&&run>=2)sd=-sd;run=sd===last?run+1:1;last=sd;b.fdS.push({sd,at:20+i*30});}SFX.glint&&SFX.glint();}
+function mHalf(b,t){ /* 斷界（新版）：邊界內左右兩邊輪流閃預警 5 次（每次只亮一下、同邊最多連 2 次），閃完後依同順序在那半邊的邊界附近爆出大量小裂空斬＋幾道較長的（不越過中線） */
+  if(t===0){p5Reset(b);b.fly=true;b.flying=true;b.fdS=[];let last=0,run=0;for(let i=0;i<5;i++){let sd=Math.random()<.5?-1:1;if(sd===last&&run>=2)sd=-sd;run=sd===last?run+1:1;last=sd;b.fdS.push({sd,at:20+i*30,bt:20+4*30+60+i*30});}SFX.glint&&SFX.glint();}
   const cc=b.p5c||{x:b.x,y:b.y-24},R=p5R(b);b.vx=b.vy=0;
-  for(const q of b.fdS){if(t===q.at){q.fl=1;SFX.peril();}if(t===q.at+60){q.boom=1;q.fl=0;const N=14;
-      for(let n=0;n<N+3;n++){const big=n>=N,a=rnd(0,TAU),cx=cc.x+q.sd*rnd(big?R*.3:30,R*.9),cy=cc.y+rnd(-R*.8,R*.8),lim=Math.abs(cx-cc.x)/Math.max(.15,Math.abs(Math.cos(a))),L=Math.max(30,Math.min(big?R*.7:rnd(60,120),lim-6)),dx=Math.cos(a)*L,dy=Math.sin(a)*L;
+  for(const q of b.fdS){if(t===q.at){SFX.peril();}q.fl=t>=q.at&&t<q.at+12?1:0; /* 每下預警只亮一下 */
+    if(t===q.bt){const N=16;for(let n=0;n<N+3;n++){const big=n>=N,a=rnd(0,TAU),ang=q.sd>0?rnd(-Math.PI/2+.15,Math.PI/2-.15):rnd(Math.PI/2+.15,Math.PI*1.5-.15),rr=big?rnd(R*.55,R*.8):rnd(R*.72,R*.97),cx=cc.x+Math.cos(ang)*rr,cy=cc.y+Math.sin(ang)*rr, /* 分布在邊界附近 */
+        lim=Math.abs(cx-cc.x)/Math.max(.15,Math.abs(Math.cos(a))),L=Math.max(30,Math.min(big?R*.45:rnd(60,120),lim-6)),dx=Math.cos(a)*L,dy=Math.sin(a)*L;
         strike({kind:'cap',b,r:big?12:9,life:5,parry:false,dmg:big?52:36,seg:()=>[cx-dx,cy-dy,cx+dx,cy+dy]});fx.push({type:'rcut',x:cx,y:cy,a,L,life:big?26:18,max:big?26:18});}
-      riftSparks(cc.x+q.sd*R*.5,cc.y,0,20);SFX.rift();addShake(8);flash=Math.max(flash,.15);flashCol='255,255,255';}}
+      SFX.rift();addShake(8);flash=Math.max(flash,.15);flashCol='255,255,255';}}
   b.fdF=b.fdS.filter(q=>q.fl).map(q=>q.sd);
-  if(t>=20+4*30+60+40){b.fdS=[];b.fdF=[];b.fly=false;b.flying=false;return true;}return false;}
+  if(t>=20+4*30+60+4*30+40){b.fdS=[];b.fdF=[];b.fly=false;b.flying=false;return true;}return false;}
 function mSever(b,t){ /* 斷界：一道斬線把空間切成兩半，一半變禁區（待在裡面持續扣血），之後換另一半 */
   if(t===0){p5Reset(b);b.sv={x:b.x,y:b.y-24,a:rnd(0,Math.PI),side:Math.random()<.5?1:-1,on:0};b.fly=true;b.flying=true;SFX.glint&&SFX.glint();}
   const v=b.sv;if(!v)return true;
@@ -3213,7 +3214,8 @@ function drawFX(){riftCores=[];riftWT=g.getTransform();
     else if(f.type==='tline'){gg.globalAlpha=frameN%6<3?.85:.4;gg.strokeStyle=f.col;gg.lineWidth=1;gg.beginPath();gg.moveTo(f.x,f.y);gg.lineTo(f.x2,f.y2);gg.stroke();}
     else if(f.type==='rcut'){const k2=1-k,L2=f.L||260,dx=Math.cos(f.a),dy=Math.sin(f.a),nx=-dy,ny=dx,vw=k2<.1?k2/.1*14:14*Math.max(0,1-(k2-.1)/.8),e=vw/2,sp=6+k2*40; /* 頭尾尖的裂空斬 */
       const lens=(ctx,w)=>{ctx.beginPath();const N=16;for(let i=0;i<=N;i++){const u=-1+2*i/N,o=w*(1-u*u);ctx.lineTo(f.x+dx*L2*u+nx*o,f.y+dy*L2*u+ny*o);}for(let i=N;i>=0;i--){const u=-1+2*i/N,o=w*(1-u*u);ctx.lineTo(f.x+dx*L2*u-nx*o,f.y+dy*L2*u-ny*o);}ctx.closePath();ctx.fill();};
-      for(let q=6;q>=1;q--){gg.globalAlpha=k*(1-(q-1)/6)*.5;gg.fillStyle='#ffffff';lens(gg,e+sp*q/6);}g.globalAlpha=Math.min(1,k*1.4);g.fillStyle='#ffffff';lens(g,e+1.5);if(vw>.4){g.globalAlpha=1;g.fillStyle='#000000';lens(g,e);}g.globalAlpha=1;gg.globalAlpha=1;}
+      for(let q=6;q>=1;q--){gg.globalAlpha=k*(1-(q-1)/6)*.5;gg.fillStyle='#ffffff';lens(gg,e+sp*q/6);}g.globalAlpha=Math.min(1,k*1.4);g.fillStyle='#ffffff';lens(g,e+1.5);g.globalAlpha=1;gg.globalAlpha=1;
+      if(vw>.4){const P=[],N=16;for(let i=0;i<=N;i++){const u=-1+2*i/N,o=e*(1-u*u);P.push(f.x+dx*L2*u+nx*o,f.y+dy*L2*u+ny*o);}for(let i=N;i>=0;i--){const u=-1+2*i/N,o=e*(1-u*u);P.push(f.x+dx*L2*u-nx*o,f.y+dy*L2*u-ny*o);}riftCores.push({o:P});}} /* 內部跟裂空斬一樣的黑色裂口 */
     else if(f.type==='rift'){const k2=1-k,L2=f.short?90:1700,dx=Math.cos(f.a),dy=Math.sin(f.a),nx=-dy,ny=dx;
       const vw=k2<.1?k2/.1*14:14*Math.max(0,1-(k2-.1)/.8);
       const quad=(ctx,o1,o2)=>{ctx.beginPath();ctx.moveTo(f.x-dx*L2+nx*o1,f.y-dy*L2+ny*o1);ctx.lineTo(f.x+dx*L2+nx*o1,f.y+dy*L2+ny*o1);ctx.lineTo(f.x+dx*L2+nx*o2,f.y+dy*L2+ny*o2);ctx.lineTo(f.x-dx*L2+nx*o2,f.y-dy*L2+ny*o2);ctx.closePath();ctx.fill();};
@@ -3273,7 +3275,7 @@ function render(){
   cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
   // 裂空斬的黑色裂口畫在最前方，多條交錯時合併成同一個路徑，交界處無縫銜接
   if(riftCores.length&&riftWT&&state!=='title'){const S2=cv.width/W,m=riftWT;cx.save();cx.setTransform(m.a*S2,m.b*S2,m.c*S2,m.d*S2,m.e*S2,m.f*S2);
-    const path=(key)=>{cx.beginPath();for(const r of riftCores){const q=r[key];cx.moveTo(q[0],q[1]);cx.lineTo(q[2],q[3]);cx.lineTo(q[4],q[5]);cx.lineTo(q[6],q[7]);cx.closePath();}};
+    const path=(key)=>{cx.beginPath();for(const r of riftCores){const q=r[key];if(!q)continue;cx.moveTo(q[0],q[1]);for(let i=2;i<q.length;i+=2)cx.lineTo(q[i],q[i+1]);cx.closePath();}};
     if(!voidPat)voidPat=cx.createPattern(VOIDSTARS,'repeat');cx.fillStyle=voidPat;path('o');cx.fill('nonzero');cx.restore();riftCores=[];}
   if(flash>0){cx.fillStyle=`rgba(${flashCol},${flash*.55})`;cx.fillRect(0,0,cv.width,cv.height);flash*=.88;if(flash<.02)flash=0;}
   kvDeathWhite();drawHUD();
