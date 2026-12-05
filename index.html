@@ -2691,7 +2691,7 @@ function update(){
   frameN++;if(state!=='fight')return;
   if(!(boss&&boss.kind==='katavina'&&boss.dead))stats.time++;if(introT>0)introT--; /* 卡塔薇娜死亡後停止計時 */
   if(execT>0){execUpdate();stepMisc();return;}
-  if(kvHoldPlayer()){P.vx=0;P.vy=0;P.flying=false;}else if(boss&&boss.ts&&!boss.dead){const x_=P.x,y_=P.y;updPlayer();P.x=x_;P.y=y_;P.vx=0;P.vy=0;} /* 時停：不能移動（可攻擊、彈反） */else updPlayer(); /* 第三階段動畫中：空中的玩家停住不下掉 */
+  if(kvHoldPlayer()){P.vx=0;P.vy=0;P.flying=false;}else if(boss&&boss.ts&&!boss.dead){P.vx=0;P.vy=0;} /* 時停：玩家動作、攻擊、子彈全部停住 */else updPlayer(); /* 第三階段動畫中：空中的玩家停住不下掉 */
   if(MP.on&&P.dead)mpDeadStep();
   if(MP.on&&P.dead&&!MP.wipeT&&!(MP.allDeadT>0)){P.respawnT=(P.respawnT||900)-1;if(P.respawnT<=0){P.dead=false;P.respawnT=0;P.hp=P.mhp;P.iframes=150;P.x=WW/2-430;P.y=GROUND-P.h;P.vx=P.vy=0;P.deadT=0;P.graved=false;MP.spec=null;const c0=pc();ring(c0.x,c0.y,'#ffffff',6,30);part(c0.x,c0.y,30,'#ffffff',3,30);SFX.heal();}}
   if(MP.on&&!MP.host){mpClientBoss();kvPullTick(boss);kvMpClient(boss);kvMpLocal(boss);}
