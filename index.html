@@ -1252,16 +1252,33 @@ let P5HIST=[];
 function p5R(b){return (b.p5R||0)*(b.p5k||1);}
 function mP5Host(b){if(!b.p5)return;const c=pc();P5HIST.push([Math.round(c.x),Math.round(c.y)]);if(P5HIST.length>180)P5HIST.shift();
   if(b.hold>0||b.broken>0||b.trans>0)b.ts=0; /* 被彈反／破防時解除時停 */if(!b.p5c)b.p5c={x:b.x,y:b.y-24};b.p5c.x+=(b.x-b.p5c.x)*.025;b.p5c.y+=(b.y-24-b.p5c.y)*.025; /* 邊界慢一點跟上 Boss */}
-function p5Reset(b){b.ts=0;b.tsK=0;b.p5k=1;b.fold=false;b.fdL=[];b.sv=null;b.mm=null;b.soL=[];} /* 每招開始先清掉上一招留下的狀態 */
+function p5Reset(b){b.tsC=[];b.ts=0;b.tsK=0;b.p5k=1;b.fold=false;b.fdL=[];b.sv=null;b.mm=null;b.soL=[];} /* 每招開始先清掉上一招留下的狀態 */
 function p5Aim(b){const c=pc();return Math.atan2(c.y-(b.y-24),c.x-b.x);}
-function mTimeStop(b,t){ /* 時停・終焉：全員不能移動（可攻擊／彈反），Boss 慢慢走近後居合（可彈反） */
-  const c=pc();if(t===0){p5Reset(b);b.ts=1;b.fly=true;b.flying=true;b.sheathed=true;b.weapon='katana';b.sw=null;const sd=Math.random()<.5?-1:1;b.x=clamp(c.x+sd*320,40,WW-40);b.y=Math.min(GROUND,c.y+24);flash=.8;flashCol='255,255,255';addShake(8);SFX.rift();ring(c.x,c.y,'#ffffff',8,40);}
+function mTimeStop(b,t){ /* 時停・終焉：①瞬移 5 處開槍（子彈停在空中）②瞬移 5 處留分身 ③緩緩走近居合 ④時停結束子彈飛出 ⑤2 秒後分身輪流突刺 */
+  const c=pc(),tp=()=>{const a=rnd(0,TAU);return {x:clamp(c.x+Math.cos(a)*300,40,WW-40),y:clamp(c.y+24+Math.sin(a)*300,80,GROUND)};},blinkTo=q=>{mGhost(b,'#ffffff');part(b.x,b.y-24,10,'#ffffff',2,16);b.x=q.x;b.y=q.y;b.face=Math.sign(c.x-b.x)||1;part(b.x,b.y-24,10,'#ffffff',2,16);SFX.dash&&SFX.dash();};
+  if(t===0){p5Reset(b);b.ts=1;b.tsC=[];b.tsD=null;b.fly=true;b.flying=true;b.sw=null;flash=.8;flashCol='255,255,255';addShake(8);SFX.rift();ring(c.x,c.y,'#ffffff',8,40);}
+  if(t>=10&&t<=58&&(t-10)%12===0){blinkTo(tp());b.weapon='gun';b.sheathed=true;const a=Math.atan2(c.y-(b.y-24),c.x-b.x);b.gunLA=toLA(b,a);const n0=bullets.length;shot(b.x,b.y-24,a,6.5,{__tw:1,shape:'tracer',r:3,dmg:28,life:900,col:'#b8a0ff'});for(let i=n0;i<bullets.length;i++){const q=bullets[i];q.tsv=[q.vx,q.vy];q.vx*=.001;q.vy*=.001;}
+    SFX.gun();b.recoil=3;fx.push({type:'muzzle',x:b.x+Math.cos(a)*20,y:b.y-24+Math.sin(a)*20,a,life:6,max:6});}
+  if(t>=74&&t<=122&&(t-74)%12===0){blinkTo(tp());b.weapon='katana';b.tsC.push({x:b.x,y:b.y,f:b.face,st:0,al:1});}
+  if(t===140){b.weapon='katana';b.sheathed=true;const sd=Math.random()<.5?-1:1;blinkTo({x:clamp(c.x+sd*320,40,WW-40),y:Math.min(GROUND,c.y+24)});}
+  if(t<140)return false;
   b.face=Math.sign(c.x-b.x)||b.face;const d=Math.abs(c.x-b.x);
-  if(!b.tsK){if(d>58){b.x+=Math.sign(c.x-b.x)*1.1;b.y=lerp(b.y,Math.min(GROUND,c.y+24),.05);if(t%7===0)mGhost(b,'#ffffff');}else{b.tsK=t;glint(b,true);}if(t>600&&!b.tsK){b.tsK=t;glint(b,true);}return false;}
-  const k=t-b.tsK;if(k===28){const a=p5Aim(b),cd=COMBO[2];b.sheathed=false;b.aimS=toLA(b,a);b.cdS=cd;b.sw={cd};strike({kind:'sec',b,R:(44+cd.ext)*PS*1.4+22,a0:b.aimS+cd.a0,a1:b.aimS+cd.a1,life:cd.dur,parry:true,dmg:70});SFX.iai?SFX.iai():SFX.swing(true);fx.push({type:'rift',x:c.x,y:c.y,a:a,life:30,max:30});addShake(8);}
-  if(k>=28&&k<28+COMBO[2].dur){const kk=(k-28+1)/COMBO[2].dur;b.swLA=lerp(b.aimS+COMBO[2].a0,b.aimS+COMBO[2].a1,ease(kk));b.bladeL=70;}
-  if(k===28+COMBO[2].dur+4){b.ts=0;flash=.5;flashCol='255,255,255';}
-  if(k>=28+COMBO[2].dur+30){b.ts=0;b.tsK=0;b.sw=null;b.fly=false;b.flying=false;return true;}return false;}
+  if(!b.tsK){if(d>58){b.x+=Math.sign(c.x-b.x)*1.1;b.y=lerp(b.y,Math.min(GROUND,c.y+24),.05);if(t%7===0)mGhost(b,'#ffffff');}else{b.tsK=t;glint(b,true);}if(t>740&&!b.tsK){b.tsK=t;glint(b,true);}return false;}
+  const k=t-b.tsK,D_=COMBO[2].dur;if(k===28){const a=p5Aim(b),cd=COMBO[2];b.sheathed=false;b.aimS=toLA(b,a);b.cdS=cd;b.sw={cd};strike({kind:'sec',b,R:(44+cd.ext)*PS*1.4+22,a0:b.aimS+cd.a0,a1:b.aimS+cd.a1,life:cd.dur,parry:true,dmg:70});SFX.iai?SFX.iai():SFX.swing(true);fx.push({type:'rift',x:c.x,y:c.y,a:a,life:30,max:30});addShake(8);}
+  if(k>=28&&k<28+D_){const kk=(k-28+1)/D_;b.swLA=lerp(b.aimS+COMBO[2].a0,b.aimS+COMBO[2].a1,ease(kk));b.bladeL=70;}
+  if(k===28+D_+4){b.ts=0;flash=.5;flashCol='255,255,255';SFX.rift();} /* 時停結束：子彈飛出 */
+  if(k===28+D_+30){b.sw=null;b.fly=false;b.flying=false;}
+  const K0=28+D_+4+120; /* 時停結束 2 秒後：分身隨機輪流突刺 */
+  if(k===K0)b.tsO=b.tsC.map((_,i)=>i).sort(()=>Math.random()-.5);
+  if(k>=K0&&b.tsC.length){const j=Math.floor((k-K0)/30),kk=(k-K0)%30;
+    if(j<b.tsO.length&&kk===0){const q=b.tsC[b.tsO[j]];q.st=1;q.t=0;}
+    for(const q of b.tsC){if(q.st===1){q.t++;const cc=pc();if(q.t<=22){q.da=Math.atan2(cc.y-(q.y-24),cc.x-q.x);q.f=Math.cos(q.da)>=0?1:-1;if(q.t===1){fx.push({type:'glint',b:{x:q.x,y:q.y,rx:q.x,ry:q.y,face:q.f},parry:true,life:24,max:24});SFX.glint&&SFX.glint();}}
+        if(q.t===23){q.from={x:q.x,y:q.y};const Q=q;SFX.dash&&SFX.dash();SFX.swing&&SFX.swing();strike({kind:'cap',b,r:20,life:13,parry:true,dmg:42,seg:()=>[Q.from.x,Q.from.y-24,Q.x,Q.y-24],onDeflect:()=>{Q.stop=true;}});}
+        if(q.t>23&&q.t<=35&&!q.stop){q.x=clamp(q.x+Math.cos(q.da)*26,30,WW-30);q.y=clamp(q.y+Math.sin(q.da)*26,40,GROUND);}
+        if(q.t>35){q.al-=.06;if(q.al<=0)q.st=2;}}}
+    if(j>=b.tsO.length&&b.tsC.every(q=>q.st===2)){b.tsC=[];}}
+  if(k>=K0&&!b.tsC.length){b.ts=0;b.tsK=0;return true;}
+  if(k>=28+D_+30&&k<K0)return false;return false;}
 function mFold(b,t){ /* 空間摺疊：邊界縮到一半 3 秒再彈回；圈外分身加快揮刀 */
   if(t===0){p5Reset(b);b.fly=true;b.flying=true;SFX.glint&&SFX.glint();ring(b.x,b.y-24,'#ffffff',10,50);}
   const T1=40,T2=T1+180,T3=T2+40;b.p5k=t<T1?lerp(1,.5,ease(t/T1)):t<T2?.5:t<T3?lerp(.5,1,ease((t-T2)/40)):1;b.fold=t>=T1&&t<T2;
@@ -1294,6 +1311,8 @@ function mP5WorldTop(){const b=boss;if(!b||!b.p5||b.dead)return; /* 斷界禁區
   const v=b.sv;if(v){const nx=-Math.sin(v.a),ny=Math.cos(v.a),ca=Math.cos(v.a),sa=Math.sin(v.a),L=4000;g.save();g.beginPath();g.moveTo(v.x-ca*L,v.y-sa*L);g.lineTo(v.x+ca*L,v.y+sa*L);g.lineTo(v.x+ca*L+nx*v.side*L,v.y+sa*L+ny*v.side*L);g.lineTo(v.x-ca*L+nx*v.side*L,v.y-sa*L+ny*v.side*L);g.closePath();
     g.globalAlpha=v.on?.22+.06*Math.sin(frameN/6):.08+.08*Math.sin(frameN/4);g.fillStyle=v.on?'#ff2e4a':'#ffffff';g.fill();g.restore();
     gg.save();gg.globalAlpha=v.on?.8:.4;gg.strokeStyle='#ffffff';gg.lineWidth=v.on?3:1;gg.beginPath();gg.moveTo(v.x-ca*L,v.y-sa*L);gg.lineTo(v.x+ca*L,v.y+sa*L);gg.stroke();gg.restore();}
+  if(b.tsC&&b.tsC.length){if(!P5DUM){P5DUM=makeMirror();P5DUM.sheathed=true;}const sn={};for(const f of [1,-1]){P5DUM.face=f;const out=mRig3.render(x=>drawPlayerRig(x,P5DUM,MC3));sn[f]=snapRig(out,'#ffffff');}
+    for(const q of b.tsC){if(q.st===2)continue;g.save();g.globalAlpha=Math.max(0,q.al)*.9;g.drawImage(sn[q.f||1],Math.round(q.x)-mRig3.ox,Math.round(q.y)-mRig3.oy);g.restore();if(q.st===1&&q.t>23&&q.t<=35&&frameN%2===0)ghosts.push({snap:sn[q.f||1],x:Math.round(q.x),y:Math.round(q.y),ox:mRig3.ox,oy:mRig3.oy,life:12,max:12,a:.4});}} /* 時停留下的分身 */
   const m=b.mm;if(m&&m.x!=null&&P){const rg=P.rig||pRig,out=rg.render(x=>drawPlayerRig(x,P,P.pal)),sw=snapRig(out,'#ffffff'),sb=snapRig(out,'#0a0a10');for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])g.drawImage(sw,Math.round(m.x)-rg.ox+ox,Math.round(m.y+P.h/2)-rg.oy+oy);g.drawImage(sb,Math.round(m.x)-rg.ox,Math.round(m.y+P.h/2)-rg.oy);sw.used=false;sb.used=false;if(frameN%3===0)ghosts.push({snap:snapRig(out,'#ffffff'),x:Math.round(m.x),y:Math.round(m.y+P.h/2),ox:rg.ox,oy:rg.oy,life:12,max:12,a:.3});}}
 function mTSDesat(){g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='saturation';g.fillStyle='#808080';g.fillRect(0,0,W,H);g.restore();} /* 時停：畫面變灰 */
 function mP5CloneAtk(){const b=boss;if(!P||P.dead||!b.p5R)return;const c=pc(),cc_=b.p5c||{x:b.x,y:b.y-24},R_=p5R(b),out=Math.hypot(c.x-cc_.x,c.y-cc_.y)>R_; /* 玩家在範圍外：最近的分身瞬移過來揮刀 */
@@ -2685,7 +2704,7 @@ function update(){
   updStrikes();updAoes();
   // 子彈
   const c=pc();
-  xdFlush();if(boss&&boss.p5&&!boss.dead&&state==='fight'){if(!P5CP.length)mP5Pos();mP5Local();}const KVB=!!(boss&&boss.kind==='katavina');for(const q of bullets){q.t++;if(!KVB)q.life--; /* 卡塔薇娜：彈幕不會自己消失，飛到地圖外才移除 */
+  xdFlush();if(boss&&boss.p5&&!boss.dead&&state==='fight'){if(!P5CP.length)mP5Pos();mP5Local();}const KVB=!!(boss&&boss.kind==='katavina');for(const q of bullets){if(q.tsv){if(boss&&boss.ts&&!boss.dead){q.t++;continue;}q.vx=q.tsv[0];q.vy=q.tsv[1];q.tsv=null;} /* 時停中的子彈：停在空中，時停結束才飛 */q.t++;if(!KVB)q.life--; /* 卡塔薇娜：彈幕不會自己消失，飛到地圖外才移除 */
     if(q.orb){const o=q.orb;o.r+=o.vr;o.a+=o.w/Math.max(40,o.r);q.vx=o.cx+Math.cos(o.a)*o.r-q.x;q.vy=o.cy+Math.sin(o.a)*o.r-q.y;} /* 螺旋外擴 */
     if(q.turn){const a=Math.atan2(q.vy,q.vx)+q.turn,s=Math.hypot(q.vx,q.vy);q.vx=Math.cos(a)*s;q.vy=Math.sin(a)*s;}
     if(q.acc!==1){q.vx*=q.acc;q.vy*=q.acc;}
