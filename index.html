@@ -116,18 +116,34 @@ try{document.fonts&&document.fonts.load('40px "UnifrakturMaguntia"');}catch(e){}
 let WW=3600;const W=800,H=450,TOX=(W-640)/2,TOY=(H-360)/2;let WH=1200,GROUND=1100; // 宮殿地圖會改成 2700×2700（地板 2600），其他地圖維持原本
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-const buf=mk(W,H),g=buf.getContext('2d');
-const glw=mk(W,H),gg=glw.getContext('2d');
+/* 高解析內部緩衝：RS=內部像素倍率（桌機依螢幕實際像素，手機 1；?rs=N 可強制） */
+const RS=(()=>{const q=/[?&#]rs=(\d(?:\.\d+)?)/.exec(location.search+location.hash);if(q)return Math.max(1,Math.min(4,+q[1]));
+  if(matchMedia('(pointer:coarse)').matches||/mobile/i.test(location.search+location.hash))return 1;
+  const d=window.devicePixelRatio||1,k=Math.min(screen.width/W,screen.height/H)*d;return Math.max(1,Math.min(3,Math.round(k)));})();
+{const P=CanvasRenderingContext2D.prototype,_di=P.drawImage;P.drawImage=function(im,...a){const r=im&&im.__rs;if(!r||r===1)return _di.call(this,im,...a);
+  if(a.length===2)return _di.call(this,im,a[0],a[1],im.width/r,im.height/r);
+  if(a.length===8)return _di.call(this,im,a[0]*r,a[1]*r,a[2]*r,a[3]*r,a[4],a[5],a[6],a[7]);return _di.call(this,im,...a);};}
+const mkHi=(w,h)=>{const r=RS;if(r===1)return mk(w,h);const c=mk(Math.round(w*r),Math.round(h*r));c.__rs=r;const x=c.getContext('2d'),P=CanvasRenderingContext2D.prototype;
+  const st=P.setTransform,gt=P.getTransform;
+  x.setTransform=function(a,b,c_,d,e,f){if(typeof a==='object'&&a){const m=a;return st.call(this,m.a*r,m.b*r,m.c*r,m.d*r,m.e*r,m.f*r);}return st.call(this,a*r,b*r,c_*r,d*r,e*r,f*r);};
+  x.resetTransform=function(){return st.call(this,r,0,0,r,0,0);};
+  x.getTransform=function(){const m=gt.call(this);return new DOMMatrix([m.a/r,m.b/r,m.c/r,m.d/r,m.e/r,m.f/r]);};
+  const pd=(k,get,set)=>{const D=Object.getOwnPropertyDescriptor(P,k);Object.defineProperty(x,k,{get(){return get(D.get.call(this));},set(v){D.set.call(this,set(v));},configurable:true});};
+  pd('shadowBlur',v=>v/r,v=>v*r);pd('shadowOffsetX',v=>v/r,v=>v*r);pd('shadowOffsetY',v=>v/r,v=>v*r);
+  pd('filter',v=>v,v=>typeof v==='string'?v.replace(/(-?\d*\.?\d+)px/g,(_,n)=>(n*r)+'px'):v);
+  st.call(x,r,0,0,r,0,0);return c;};
+const buf=mkHi(W,H),g=buf.getContext('2d');
+const glw=mkHi(W,H),gg=glw.getContext('2d');
 const bl1=mk(Math.round(W/4),Math.round(H/4)),b1=bl1.getContext('2d');
 const bl2=mk(Math.round(W/8),Math.round(H/8)),b2=bl2.getContext('2d');
 let S=2;
 let MOB=matchMedia('(pointer:coarse)').matches||/mobile/i.test(location.search+location.hash);
 const MOB_PW=170,MOB_PH=250;let mobPanelOn=true;
 function resize(){let aw=innerWidth,ah=innerHeight;const land=aw>=ah;if(MOB&&mobPanelOn){if(land)aw-=MOB_PW;else ah-=MOB_PH;}
-  const s=Math.min(aw/W,ah/H);S=s;
-  cv.width=Math.round(W*S);cv.height=Math.round(H*S);
-  if(MOB){cv.style.position='absolute';cv.style.margin='0';cv.style.left=Math.round((aw-cv.width)/2)+'px';cv.style.top=Math.round(land?(ah-cv.height)/2:0)+'px';}
-  else{cv.style.position='';cv.style.left=cv.style.top='';cv.style.margin='0 auto';cv.style.marginTop=Math.max(0,(innerHeight-cv.height)/2)+'px';}
+  const s=Math.min(aw/W,ah/H),dp=MOB?1:(window.devicePixelRatio||1);S=s*dp;
+  const cw=Math.round(W*s),ch=Math.round(H*s);cv.width=Math.round(W*S);cv.height=Math.round(H*S);cv.style.width=cw+'px';cv.style.height=ch+'px';
+  if(MOB){cv.style.position='absolute';cv.style.margin='0';cv.style.left=Math.round((aw-cw)/2)+'px';cv.style.top=Math.round(land?(ah-ch)/2:0)+'px';}
+  else{cv.style.position='';cv.style.left=cv.style.top='';cv.style.margin='0 auto';cv.style.marginTop=Math.max(0,(innerHeight-ch)/2)+'px';}
   if(window.mobLayout)mobLayout();}
 addEventListener('resize',resize);document.addEventListener('fullscreenchange',resize);resize();
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -1339,7 +1355,7 @@ function mP5WorldTop(){const b=boss;if(!b||!b.p5||b.dead)return; /* 斷界禁區
       g.save();g.globalAlpha=Math.max(0,q.al);boss=o;try{drawBoss();}catch(e){console.error(e);}finally{boss=sB;}g.restore();}} /* 時停留下的分身：用 Boss 本體畫法（白色剪影、揮刀動作、刀的拖尾） */
 
   const m=b.mm;if(m&&m.x!=null&&P){const rg=P.rig||pRig,out=rg.render(x=>drawPlayerRig(x,P,P.pal)),sw=snapRig(out,'#ffffff'),sb=snapRig(out,'#0a0a10');for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])g.drawImage(sw,Math.round(m.x)-rg.ox+ox,Math.round(m.y+P.h/2)-rg.oy+oy);g.drawImage(sb,Math.round(m.x)-rg.ox,Math.round(m.y+P.h/2)-rg.oy);sw.used=false;sb.used=false;if(frameN%3===0)ghosts.push({snap:snapRig(out,'#ffffff'),x:Math.round(m.x),y:Math.round(m.y+P.h/2),ox:rg.ox,oy:rg.oy,life:12,max:12,a:.3});}}
-let P5BGC=null,P5TMP=null;function p5BgCap(){if(!P5BGC||P5BGC.width!==W||P5BGC.height!==H){P5BGC=mk(W,H);P5TMP=mk(W,H);}const x=P5BGC.getContext('2d');x.clearRect(0,0,W,H);x.drawImage(g.canvas,0,0);}
+let P5BGC=null,P5TMP=null;function p5BgCap(){if(!P5BGC){P5BGC=mkHi(W,H);P5TMP=mkHi(W,H);}const x=P5BGC.getContext('2d');x.clearRect(0,0,W,H);x.drawImage(g.canvas,0,0);}
 function p5Clip(fn,soft){const b=boss;if(!(b&&b.p5&&!b.dead&&P)){fn();return;}const c=pc();g.save();gg.save();g.beginPath();g.arc(c.x,c.y,190,0,TAU);g.clip();gg.beginPath();gg.arc(c.x,c.y,190,0,TAU);gg.clip();try{fn();}finally{g.restore();gg.restore();}
   if(soft&&P5BGC){const wt=g.getTransform(),sx=wt.a*c.x+wt.e,sy=wt.d*c.y+wt.f,Rs=190*wt.a; /* 邊緣淡出：把背景用漸層蓋回圓的外圈 */
     const t=P5TMP.getContext('2d');t.globalCompositeOperation='source-over';t.clearRect(0,0,W,H);t.drawImage(P5BGC,0,0);t.globalCompositeOperation='destination-in';const gr=t.createRadialGradient(sx,sy,Rs*.55,sx,sy,Rs);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,1)');t.fillStyle=gr;t.fillRect(0,0,W,H);t.globalCompositeOperation='source-over';
@@ -2405,7 +2421,7 @@ function kvShadowCut(x,sx,sy,len){const pls=[];if(P&&!P.dead)pls.push(P);if(type
     x.fillStyle=gr;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.lineTo(bx+ux*len+nx*wd*.6,by+uy*len+ny*wd*.6);x.lineTo(ax+ux*len-nx*wd*.6,ay+uy*len-ny*wd*.6);x.closePath();x.fill();}}
 function kvDeathWhite(){const b=boss;if(!b||b.kind!=='katavina'||!b.dead||state==='title')return;const tt=(b.deathT||0)-(KV_DFL-1);if(tt<0)return;const wa=tt<60?1:Math.max(0,1-(tt-60)/150);if(wa<=0)return;cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='source-over';cx.fillStyle=`rgba(255,255,255,${wa.toFixed(3)})`;cx.fillRect(0,0,cv.width,cv.height);cx.restore();} /* 強光：畫面全白後淡出（蓋在整個畫面上、HUD 下面） */
 function kvLightFx(){const b=boss;if(!b||b.kind!=='katavina'||state==='title')return;const wait=b.kvWait,T=b.deathT||0,dead=b.dead;if(!wait&&!(dead&&T>=KV_DFL-1))return;
-  if(!KV_LC)KV_LC=mk(W,H);const x=KV_LC.getContext('2d');x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);
+  if(!KV_LC)KV_LC=mkHi(W,H);const x=KV_LC.getContext('2d');x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);
   g.save();g.setTransform(1,0,0,1,0,0);
   if(wait){g.fillStyle='rgba(2,2,6,.5)';g.fillRect(0,0,W,H); /* 開戰前：畫面亮度降低 */
     const o=kvOrbPos(),sx=(o.x-VX0)*VZ,ax=sx,ay=(o.y-700-VY0)*VZ,fy=(GROUND-VY0)*VZ,R1=60*VZ,R2=420*VZ;
@@ -2791,7 +2807,7 @@ let KV_SNAP=null;
 function kvDistortRing(sx,sy,R,BW,A,sign){const N=16;
   for(let j=0;j<N;j++){const r0=R-BW+j*(2*BW/N),r1=r0+2*BW/N+1;if(r1<=1)continue;const rm=(r0+r1)/2,u=(j+.5)/N,d=A*Math.sin(u*Math.PI)*Math.cos(u*Math.PI*.5),k=sign>0?rm/Math.max(1,rm-d):rm/(rm+d);
     g.save();g.beginPath();g.arc(sx,sy,r1,0,TAU);g.arc(sx,sy,Math.max(0,r0),0,TAU,true);g.clip();g.drawImage(KV_SNAP,sx-sx*k,sy-sy*k,W*k,H*k);g.restore();}}
-function kvSnapBuf(){if(!KV_SNAP)KV_SNAP=mk(W,H);const sc=KV_SNAP.getContext('2d');sc.setTransform(1,0,0,1,0,0);sc.clearRect(0,0,W,H);sc.drawImage(buf,0,0);}
+function kvSnapBuf(){if(!KV_SNAP)KV_SNAP=mkHi(W,H);const sc=KV_SNAP.getContext('2d');sc.setTransform(1,0,0,1,0,0);sc.clearRect(0,0,W,H);sc.drawImage(buf,0,0);}
 // 發抖時往內吸的扭曲波：只扭曲背景、地板、平台（在畫 Boss 與玩家之前呼叫）
 function kvPullPost(){const b=boss;if(!b||b.kind!=='katavina')return;const pulls=(b.p3pull||[]).filter(q=>q.r>6);if(!pulls.length)return;
   kvSnapBuf();g.save();g.setTransform(1,0,0,1,0,0);for(const q of pulls)kvDistortRing((q.x-VX0)*VZ,(q.y-VY0)*VZ,q.r,q.bw,q.a,-1);g.restore();}
@@ -2829,7 +2845,7 @@ const KV_WIN=[[346,431,125,334],[440,560,76,334],[568,654,125,334]];
 // 丁達爾效應：從三扇窗射進大廳的光柱（畫在發光層，疊在整個場景上）；一二階段粉紫、三階段橘金
 let KV_RAYC=null;
 // 丁達爾效應：光柱先畫在暫存畫布，挖掉 Boss／玩家擋住的影子，再疊加到背景上（在 Boss 與玩家後面）
-function kvRays(ox,oy,p3,cl){if(!KV_RAYC)KV_RAYC=mk(W,H);const x=KV_RAYC.getContext('2d'),col=p3?'255,186,96':'255,160,205',t=frameN;
+function kvRays(ox,oy,p3,cl){if(!KV_RAYC)KV_RAYC=mkHi(W,H);const x=KV_RAYC.getContext('2d'),col=p3?'255,186,96':'255,160,205',t=frameN;
   x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);
   let n=0;for(const [l,r,top] of KV_WIN){const segs=3;for(let k=0;k<segs;k++){n++;const x0=lerp(l,r,k/segs)+4,x1=lerp(l,r,(k+1)/segs)-4,yt=top+40+k*6,
       spread=p3?4.6:3.4,ex=p3?150:90,bx0=500+(x0-500)*spread-ex,bx1=500+(x1-500)*spread+ex,by=PAL_H+40,a=(p3?.27:.15)*(.6+.4*Math.sin(t/90+n*1.7));
@@ -2882,7 +2898,7 @@ function drawBG(){
   const tint=fr>.5?th[i1].tint:th[i0].tint;if(tint){g.fillStyle=tint;g.fillRect(0,0,W,H);}
   if(th[i1].abyss&&fr>0){if(Math.random()<.006)abyssFlash=12;if(abyssFlash>0){abyssFlash--;g.fillStyle=`rgba(255,255,255,${abyssFlash/12*.22*fr})`;g.fillRect(0,0,W,H);}}
   if(th[i1].crack&&fr>0){g.globalAlpha=fr*(.24+.05*Math.sin(frameN/20));g.drawImage(CRACK,0,0);g.globalAlpha=1;}
-  if(boss&&boss.p5&&!P5SNAP){P5SNAP=mk(W,H);P5SNAP.getContext('2d').drawImage(g.canvas,0,0);P5T=0;mP5BG();} /* 進第五階段：先存下舊背景給劈開動畫用 */
+  if(boss&&boss.p5&&!P5SNAP){P5SNAP=mkHi(W,H);P5SNAP.getContext('2d').drawImage(g.canvas,0,0);P5T=0;mP5BG();} /* 進第五階段：先存下舊背景給劈開動畫用 */
 }
 function drawCelestial(t,x,y){
   const R=36;
@@ -3134,7 +3150,7 @@ function drawLock(){if(!aimbot||!boss||boss.dead||boss.hidden||boss.dormant)retu
 function freeSnaps(){const used=new Set(ghosts.map(q=>q.snap));for(const c of snapPool())if(!used.has(c))c.used=false;}
 function drawGhosts(){for(const q of ghosts){const k=Math.min(1,q.life/q.max);if(q.a!==undefined){gg.globalAlpha=k*q.a*.5;gg.drawImage(q.snap,q.x-q.ox,q.y-q.oy);g.globalAlpha=k*q.a;g.drawImage(q.snap,q.x-q.ox,q.y-q.oy);continue;}if(q.fl){for(const [c_,m_] of [[gg,.15],[g,.3]]){c_.save();c_.translate(q.x,q.y);c_.scale(-1,1);c_.globalAlpha=k*m_;c_.drawImage(q.snap,-q.ox,-q.oy);c_.restore();}continue;}gg.globalAlpha=k*.15;gg.drawImage(q.snap,q.x-q.ox,q.y-q.oy);g.globalAlpha=k*.3;g.drawImage(q.snap,q.x-q.ox,q.y-q.oy);}gg.globalAlpha=1;g.globalAlpha=1;}
 // 星空期間：彈幕輪廓合併（重疊處沒有交界線）
-let KV_BUC=null;function kvBulletOL(){const L=drawBullets.ol;drawBullets.ol=null;if(!L||!L.length)return;if(!KV_BUC)KV_BUC=mk(W,H);const x=KV_BUC.getContext('2d'),t=g.getTransform();
+let KV_BUC=null;function kvBulletOL(){const L=drawBullets.ol;drawBullets.ol=null;if(!L||!L.length)return;if(!KV_BUC)KV_BUC=mkHi(W,H);const x=KV_BUC.getContext('2d'),t=g.getTransform();
   x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);x.setTransform(t);x.fillStyle='#c46aff';x.beginPath();for(let i=0;i<L.length;i+=3){x.moveTo(L[i]+L[i+2],L[i+1]);x.arc(L[i],L[i+1],L[i+2],0,TAU);}x.fill();
   x.globalCompositeOperation='destination-out';x.beginPath();for(let i=0;i<L.length;i+=3){x.moveTo(L[i]+L[i+2]-1.6,L[i+1]);x.arc(L[i],L[i+1],L[i+2]-1.6,0,TAU);}x.fill();
   g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(KV_BUC,0,0);g.restore();gg.save();gg.setTransform(1,0,0,1,0,0);gg.globalAlpha=.45;gg.drawImage(KV_BUC,0,0);gg.restore();}
@@ -3272,7 +3288,7 @@ function render(){
       const vg=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,`rgba(0,0,0,${.35+k})`);g.fillStyle=vg;g.fillRect(0,0,W,H);}
   }
   kvCbEdgeGlow();g.globalCompositeOperation='lighter';g.drawImage(glw,0,0);g.globalCompositeOperation='source-over';if(boss&&boss.ts&&!boss.dead&&state==='fight')mTSDesat();kvFlashBang();
-  cx.imageSmoothingEnabled=false;cx.globalCompositeOperation='source-over';cx.drawImage(buf,0,0,cv.width,cv.height);
+  {const sm=buf.width!==cv.width;cx.imageSmoothingEnabled=sm;if(sm)cx.imageSmoothingQuality='high';}cx.globalCompositeOperation='source-over';cx.drawImage(buf,0,0,cv.width,cv.height);
   b1.clearRect(0,0,bl1.width,bl1.height);b1.imageSmoothingEnabled=true;b1.drawImage(glw,0,0,bl1.width,bl1.height);
   b2.clearRect(0,0,bl2.width,bl2.height);b2.imageSmoothingEnabled=true;b2.drawImage(bl1,0,0,bl2.width,bl2.height);
   cx.imageSmoothingEnabled=true;cx.globalCompositeOperation='lighter';cx.globalAlpha=.85;cx.drawImage(bl1,0,0,cv.width,cv.height);cx.globalAlpha=.75;cx.drawImage(bl2,0,0,cv.width,cv.height);
@@ -3447,7 +3463,7 @@ function kvArenaDraw(){const b=boss;if(!b||b.kind!=='katavina'||!b.ar)return;con
   g.globalAlpha=1;gg.globalAlpha=1;}
 let KV_SPOTA=0,KV_SPOTC=null;
 function kvPrSpot(){const b=boss,on=!!(b&&b.kind==='katavina'&&b.tl&&b.tl.mode==='alone'&&!b.dead&&state==='fight'); /* 只在皇女獨自時變暗：傳送與下半身不受影響 */KV_SPOTA+=((on?1:0)-KV_SPOTA)*(on?.03:.15);if(KV_SPOTA<.01||!b||!P)return;
-  if(!KV_SPOTC)KV_SPOTC=mk(W,H);const x=KV_SPOTC.getContext('2d'),A=KV_SPOTA;x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);x.fillStyle=`rgba(6,3,14,${.66*A})`;x.fillRect(0,0,W,H);
+  if(!KV_SPOTC)KV_SPOTC=mkHi(W,H);const x=KV_SPOTC.getContext('2d'),A=KV_SPOTA;x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);x.fillStyle=`rgba(6,3,14,${.66*A})`;x.fillRect(0,0,W,H);
   x.globalCompositeOperation='destination-out';const c=pc(),px=(c.x-VX0)*VZ,py=(c.y-VY0)*VZ;let gr=x.createRadialGradient(px,py,0,px,py,70*VZ+12);gr.addColorStop(0,'rgba(0,0,0,.85)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(px-200,py-200,400,400); /* 玩家周圍微亮 */
   if(MP.on)for(const id in MP.robj){const o=MP.robj[id];if(!o||o.dead)continue;const qx=(o.x+P.w/2-VX0)*VZ,qy=(o.y+P.h/2-VY0)*VZ,g2=x.createRadialGradient(qx,qy,0,qx,qy,70*VZ+12);g2.addColorStop(0,'rgba(0,0,0,.85)');g2.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g2;x.fillRect(qx-200,qy-200,400,400);} /* 其他玩家周圍也微亮 */
   {const pr=kvPrincessPos(b),sx=(pr.x-VX0)*VZ,sy=(pr.y-VY0)*VZ;gr=x.createRadialGradient(sx,sy,0,sx,sy,70*VZ+12);gr.addColorStop(0,'rgba(0,0,0,.85)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(sx-200,sy-200,400,400);} /* 皇女周圍也微亮（取消聚光燈） */
@@ -3498,7 +3514,7 @@ function kvStarEdgePost(){const b=boss;if(!b||b.kind!=='katavina'||!b.starFx||b.
   kvSnapBuf();g.save();g.setTransform(1,0,0,1,0,0);kvDistortRing((f.x+KV_CAM[0])*VZ,(f.y+KV_CAM[1])*VZ,R+22,46,26*(1-k*.6),1);g.restore();}
 // 閃光彈效果（像 CS2）：全白停留一下 → 慢慢退白，同時留下爆炸前那一刻畫面的殘影，殘影更慢淡掉
 let KV_FB=null;const KV_FB_HOLD=4,KV_FB_FADE=30,KV_FB_GHOST=112; /* 縮短：全白 0.07 秒、退白 0.5 秒、殘影約 1.7 秒，讓星空擴散看得到 */
-function kvFlashStart(){const c=mk(W,H);c.getContext('2d').drawImage(buf,0,0);KV_FB={t:0,img:c};}
+function kvFlashStart(){const c=mkHi(W,H);c.getContext('2d').drawImage(buf,0,0);KV_FB={t:0,img:c};}
 function kvFlashBang(){if(!KV_FB)return;const f=KV_FB,t=++f.t;if(t>KV_FB_GHOST||state==='title'){KV_FB=null;return;}
   g.save();g.setTransform(1,0,0,1,0,0);
   const ga=t<KV_FB_HOLD?0:.55*Math.pow(1-(t-KV_FB_HOLD)/(KV_FB_GHOST-KV_FB_HOLD),1.6); /* 殘影 */
@@ -5075,7 +5091,7 @@ function drawDummyHUD(){const b=boss;if(!b||b.barrTurn)return;const ox=b.prOnly&
   {const sec=DUM.total>0?Math.floor((frameN-DUM.first)/60):0;T(Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),sx,sy-11,7,'#cfcfdc');} /* 計時：從 0:00 開始 */T('DPS '+Math.round(DUM.dps),sx,sy,9,'#ffe9a8');T('總傷 '+Math.round(DUM.total),sx,sy+11,7,'#e8e8f0');cx.restore();
 }
 let TR_CAP=false,TR_BEAMS=[];
-{const _d=drawBoss,T1=mk(W,H),t1=T1.getContext('2d'),T2=mk(W,H),t2=T2.getContext('2d'),O=mk(W,H),o=O.getContext('2d'),SL=mk(W,H),sl=SL.getContext('2d');
+{const _d=drawBoss,T1=mkHi(W,H),t1=T1.getContext('2d'),T2=mkHi(W,H),t2=T2.getContext('2d'),O=mkHi(W,H),o=O.getContext('2d'),SL=mkHi(W,H),sl=SL.getContext('2d');
   const id=(c,f)=>{c.save();c.setTransform(1,0,0,1,0,0);f();c.restore();};
   /* 訓練場練習：只畫白色輪廓（先單獨畫到暫存畫布，再取外框） */
   window.trOL=function(fn,al,fillA){t1.clearRect(0,0,W,H);t1.drawImage(buf,0,0);t2.clearRect(0,0,W,H);t2.drawImage(glw,0,0);
