@@ -131,11 +131,18 @@ const mkHi=(w,h)=>{const r=RS;if(r===1)return mk(w,h);const c=mk(Math.round(w*r)
   const pd=(k,get,set)=>{const D=Object.getOwnPropertyDescriptor(P,k);Object.defineProperty(x,k,{get(){return get(D.get.call(this));},set(v){D.set.call(this,set(v));},configurable:true});};
   pd('shadowBlur',v=>v/r,v=>v*r);pd('shadowOffsetX',v=>v/r,v=>v*r);pd('shadowOffsetY',v=>v/r,v=>v*r);
   pd('filter',v=>v,v=>typeof v==='string'?v.replace(/(-?\d*\.?\d+)px/g,(_,n)=>(n*r)+'px'):v);
+  {const ISD=Object.getOwnPropertyDescriptor(P,'imageSmoothingEnabled'),di=x.drawImage;x.drawImage=function(im,...a){
+    if(!ISD.get.call(this)&&im&&!im.__rs){const m=gt.call(this);let sx=Math.hypot(m.a,m.b),sy=Math.hypot(m.c,m.d);
+      if(a.length===4){sx*=Math.abs(a[2])/(im.width||1);sy*=Math.abs(a[3])/(im.height||1);}else if(a.length===8){sx*=Math.abs(a[6]/a[2]);sy*=Math.abs(a[7]/a[3]);}
+      const rot=Math.abs(m.b)>1e-4||Math.abs(m.c)>1e-4,bad=v=>v<3&&Math.abs(v-Math.round(v))>.04;
+      if(rot||bad(sx)||bad(sy)){const q=this.imageSmoothingQuality;ISD.set.call(this,true);this.imageSmoothingQuality='high';try{return di.call(this,im,...a);}finally{ISD.set.call(this,false);this.imageSmoothingQuality=q;}}}
+    return di.call(this,im,...a);};}
   st.call(x,r,0,0,r,0,0);return c;};
 const buf=mkHi(W,H),g=buf.getContext('2d');
 const glw=mkHi(W,H),gg=glw.getContext('2d');
 const bl1=mk(Math.round(W/4),Math.round(H/4)),b1=bl1.getContext('2d');
-const bl2=mk(Math.round(W/8),Math.round(H/8)),b2=bl2.getContext('2d');
+const bl2=mk(Math.round(W/8),Math.round(H/8)),b2=bl2.getContext('2d'),BLD=[];
+{let w=glw.width,h=glw.height;while(w/2>=bl1.width*1.05){w=Math.round(w/2);h=Math.round(h/2);BLD.push(mk(w,h));}}
 let S=2;
 let MOB=matchMedia('(pointer:coarse)').matches||/mobile/i.test(location.search+location.hash);
 const MOB_PW=170,MOB_PH=250;let mobPanelOn=true;
@@ -3289,7 +3296,8 @@ function render(){
   }
   kvCbEdgeGlow();g.globalCompositeOperation='lighter';g.drawImage(glw,0,0);g.globalCompositeOperation='source-over';if(boss&&boss.ts&&!boss.dead&&state==='fight')mTSDesat();kvFlashBang();
   {const sm=buf.width!==cv.width;cx.imageSmoothingEnabled=sm;if(sm)cx.imageSmoothingQuality='high';}cx.globalCompositeOperation='source-over';cx.drawImage(buf,0,0,cv.width,cv.height);
-  b1.clearRect(0,0,bl1.width,bl1.height);b1.imageSmoothingEnabled=true;b1.drawImage(glw,0,0,bl1.width,bl1.height);
+  {let src=glw;for(const c of BLD){const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.imageSmoothingEnabled=true;x.drawImage(src,0,0,c.width,c.height);src=c;}
+   b1.clearRect(0,0,bl1.width,bl1.height);b1.imageSmoothingEnabled=true;b1.drawImage(src,0,0,bl1.width,bl1.height);}
   b2.clearRect(0,0,bl2.width,bl2.height);b2.imageSmoothingEnabled=true;b2.drawImage(bl1,0,0,bl2.width,bl2.height);
   cx.imageSmoothingEnabled=true;cx.globalCompositeOperation='lighter';cx.globalAlpha=.85;cx.drawImage(bl1,0,0,cv.width,cv.height);cx.globalAlpha=.75;cx.drawImage(bl2,0,0,cv.width,cv.height);
   cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
