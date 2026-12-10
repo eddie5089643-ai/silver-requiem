@@ -123,6 +123,9 @@ const RS=(()=>{const q=/[?&#]rs=(\d(?:\.\d+)?)/.exec(location.search+location.ha
 {const P=CanvasRenderingContext2D.prototype,_di=P.drawImage;P.drawImage=function(im,...a){const r=im&&im.__rs;if(!r||r===1)return _di.call(this,im,...a);
   if(a.length===2)return _di.call(this,im,a[0],a[1],im.width/r,im.height/r);
   if(a.length===8)return _di.call(this,im,a[0]*r,a[1]*r,a[2]*r,a[3]*r,a[4],a[5],a[6],a[7]);return _di.call(this,im,...a);};}
+const SHP=new WeakMap();function sharpSrc(im,n){let e=SHP.get(im);if(!e){e={};SHP.set(im,e);}if(e[n])return e[n];const w=im.width||im.naturalWidth,h=im.height||im.naturalHeight,c=mk(w*n,h*n),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(im,0,0,w*n,h*n);return e[n]=c;}
+function sharpDraw(x,im,sx,sy,sw,sh,dx,dy,dw,dh){const k=Math.abs(dw/sw);if(Math.abs(k-Math.round(k))<.02)return x.drawImage(im,sx,sy,sw,sh,dx,dy,dw,dh);const n=Math.max(2,Math.floor(k)),U=sharpSrc(im,n),o=x.imageSmoothingEnabled,q=x.imageSmoothingQuality;
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(U,sx*n,sy*n,sw*n,sh*n,dx,dy,dw,dh);x.imageSmoothingEnabled=o;x.imageSmoothingQuality=q;}
 const mkHi=(w,h)=>{const r=RS;if(r===1)return mk(w,h);const c=mk(Math.round(w*r),Math.round(h*r));c.__rs=r;const x=c.getContext('2d'),P=CanvasRenderingContext2D.prototype;
   const st=P.setTransform,gt=P.getTransform;
   x.setTransform=function(a,b,c_,d,e,f){if(typeof a==='object'&&a){const m=a;return st.call(this,m.a*r,m.b*r,m.c*r,m.d*r,m.e*r,m.f*r);}return st.call(this,a*r,b*r,c_*r,d*r,e*r,f*r);};
@@ -134,7 +137,7 @@ const mkHi=(w,h)=>{const r=RS;if(r===1)return mk(w,h);const c=mk(Math.round(w*r)
   {const ISD=Object.getOwnPropertyDescriptor(P,'imageSmoothingEnabled'),di=x.drawImage;x.drawImage=function(im,...a){
     if(!ISD.get.call(this)&&im&&!im.__rs){const m=gt.call(this);let sx=Math.hypot(m.a,m.b),sy=Math.hypot(m.c,m.d);
       if(a.length===4){sx*=Math.abs(a[2])/(im.width||1);sy*=Math.abs(a[3])/(im.height||1);}else if(a.length===8){sx*=Math.abs(a[6]/a[2]);sy*=Math.abs(a[7]/a[3]);}
-      const rot=Math.abs(m.b)>1e-4||Math.abs(m.c)>1e-4,bad=v=>v<3&&Math.abs(v-Math.round(v))>.04;
+      const rot=Math.abs(m.b)>1e-4||Math.abs(m.c)>1e-4,bad=v=>Math.abs(v-Math.round(v))>.04;
       if(rot||bad(sx)||bad(sy)){const q=this.imageSmoothingQuality;ISD.set.call(this,true);this.imageSmoothingQuality='high';try{return di.call(this,im,...a);}finally{ISD.set.call(this,false);this.imageSmoothingQuality=q;}}}
     return di.call(this,im,...a);};}
   st.call(x,r,0,0,r,0,0);return c;};
@@ -1796,8 +1799,8 @@ function kvFrame(i,v){const key=i+KV_ARM+(v||'');if(KV_FR[key])return KV_FR[key]
   const S=KV_S,LS=KV_LS,M=KV_M,c=mk(Math.round(200*S)+2*KV_MX,Math.round(300*S+M)),x=c.getContext('2d'),Y0=M+30*S,dy=KV_BREATH[i];x.imageSmoothingEnabled=false;x.translate(KV_MX,0); /* 左右各留 KV_MX 邊界：抬手時手不會被畫布切掉 */
   const R=Math.round,PS_=KV_PS,pw=R(40*PS_),ph=R(56*PS_),px=R(KV_RED[0]*S-19.5*PS_)+KV_PDX,py=R(Y0+KV_RED[1]*S-53*PS_)+KV_PDY; // 皇女：縮小 KV_PS 倍、左右置中對齊紅色王座，再往下 KV_PDY
   KV_PC=[px+19.5*PS_+KV_MX,py+28*PS_]; // 皇女中心（背後光環另外畫、會旋轉）
-  const lw=R(200*S*LS);if(v!=='up'&&v!=='npup')x.drawImage(IM.lower,(i%4)*200,Math.floor(i/4)*200,200,200,R(100*S-lw/2),R(Y0+98*S-38*S*LS),lw,lw); // 下半身：較小，頂端仍接在腰部
-  const up=(im,sx=0,sy=0)=>x.drawImage(im,sx,sy,200,200,0,R(Y0)+(im===IM.upper?0:dy),R(200*S),R(200*S));
+  const lw=R(200*S*LS);if(v!=='up'&&v!=='npup')sharpDraw(x,IM.lower,(i%4)*200,Math.floor(i/4)*200,200,200,R(100*S-lw/2),R(Y0+98*S-38*S*LS),lw,lw); // 下半身：較小，頂端仍接在腰部
+  const up=(im,sx=0,sy=0)=>sharpDraw(x,im,sx,sy,200,200,0,R(Y0)+(im===IM.upper?0:dy),R(200*S),R(200*S));
   {const A=KV_ARM.split('|'),pl=A[0].split(':'),pr=(A[1]||A[0]).split(':');kvArmDraw(x,IM,'l',pl[0],(+pl[1]||0)/8,R(Y0)+dy,S);kvArmDraw(x,IM,'r',pr[0],(+pr[1]||0)/8,R(Y0)+dy,S);} /* KV_ARM＝'左|右'，每邊『狀態:抬起等級0~8』 */ // 上臂、前臂（前臂在上臂前面；隨呼吸 1 像素）
   up(IM.upper,(i%6)*200,Math.floor(i/6)*200);                                            // 上半身
   if(v!=='np'&&v!=='npup')x.drawImage(IM.princess70,(i%4)*32,Math.floor(i/4)*45,32,45,px,py,32,45); // 預先平滑縮成 0.7 倍的皇女圖（避免最近鄰縮小把身體切掉）                 // 皇女（原尺寸）
@@ -1805,9 +1808,9 @@ function kvFrame(i,v){const key=i+KV_ARM+(v||'');if(KV_FR[key])return KV_FR[key]
   return KV_FR[key]=c;}
 // 手臂抬起：上臂繞肩膀、前臂再繞手肘旋轉（200 格座標）；左手正角、右手負角
 const KV_ARMP={l:{sx:74,sy:60,ex:63,ey:90,px:33,py:122},r:{sx:126,sy:60,ex:136,ey:90,px:160,py:122}},KV_AU=55*Math.PI/180,KV_AF=30*Math.PI/180,KV_LIFTK=[],KV_LIFTS=[];
-function kvArmDraw(x,IM,s,st,lift,oy,S){const R=Math.round;if(!lift){x.drawImage(IM['uarm_'+s],0,0,200,200,0,oy,R(200*S),R(200*S));x.drawImage(IM['farm_'+s+'_'+st],0,0,200,200,0,oy,R(200*S),R(200*S));return;}
-  const P=KV_ARMP[s],sg=s==='l'?1:-1;x.save();x.translate(0,oy);x.scale(S,S);x.translate(P.sx,P.sy);x.rotate(sg*lift*KV_AU);x.translate(-P.sx,-P.sy);x.drawImage(IM['uarm_'+s],0,0);
-  x.translate(P.ex,P.ey);x.rotate(sg*lift*KV_AF);x.translate(-P.ex,-P.ey);x.drawImage(IM['farm_'+s+'_'+st],0,0);x.restore();}
+function kvArmDraw(x,IM,s,st,lift,oy,S){const R=Math.round;if(!lift){sharpDraw(x,IM['uarm_'+s],0,0,200,200,0,oy,R(200*S),R(200*S));sharpDraw(x,IM['farm_'+s+'_'+st],0,0,200,200,0,oy,R(200*S),R(200*S));return;}
+  const P=KV_ARMP[s],sg=s==='l'?1:-1;x.save();x.translate(0,oy);x.scale(S,S);x.translate(P.sx,P.sy);x.rotate(sg*lift*KV_AU);x.translate(-P.sx,-P.sy);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(sharpSrc(IM['uarm_'+s],2),0,0,200,200);
+  x.translate(P.ex,P.ey);x.rotate(sg*lift*KV_AF);x.translate(-P.ex,-P.ey);x.drawImage(sharpSrc(IM['farm_'+s+'_'+st],2),0,0,200,200);x.restore();x.imageSmoothingEnabled=false;}
 function kvPalm(b,s){const P=KV_ARMP[s],lift=(b.armLift&&b.armLift[s==='l'?'L':'R'])||0,sg=s==='l'?1:-1,rot=(x,y,cx,cy,a)=>[cx+(x-cx)*Math.cos(a)-(y-cy)*Math.sin(a),cy+(x-cx)*Math.sin(a)+(y-cy)*Math.cos(a)];
   let p=rot(P.px,P.py,P.ex,P.ey,sg*lift*KV_AF);p=rot(p[0],p[1],P.sx,P.sy,sg*lift*KV_AU);return {x:b.x+(p[0]-100)*KV_S,y:b.y+(p[1]-100)*KV_S};}
 const KV_TRACK0=6;
@@ -3271,11 +3274,13 @@ function drawFX(){riftCores=[];riftWT=g.getTransform();
   if(boss&&boss.storm){for(const s of boss.storm){const a=Math.atan2(s.cy-s.y,s.cx-s.x);gg.save();gg.translate(s.x,s.y);gg.rotate(a);gg.strokeStyle='#ff2e4a';gg.lineWidth=4;gg.globalAlpha=.8;gg.beginPath();gg.moveTo(-14,0);gg.lineTo(10,0);gg.stroke();gg.restore();
     g.save();g.translate(s.x,s.y);g.rotate(a);g.strokeStyle='#ffffff';g.lineWidth=1.5;g.beginPath();g.moveTo(-12,0);g.lineTo(10,0);g.stroke();g.fillStyle='#111';g.fillRect(-16,-2,4,4);g.restore();}gg.globalAlpha=1;}
 }
-function drawParts(){for(const q of parts){if(q.x<VX0-5||q.x>VX0+VW_+5||q.y<VY0-5||q.y>VY0+VH_+5)continue;const a=q.life/q.max;
-  if(q.solid){g.globalAlpha=Math.min(1,a*1.6);g.fillStyle=q.col;g.fillRect(Math.round(q.x),Math.round(q.y),q.size+1,q.size+1);continue;} /* 不發光的實心粒子（血） */
-  if(q.col==='#000000'){g.globalAlpha=a*.7;g.fillStyle='#050507';g.fillRect(Math.round(q.x),Math.round(q.y),q.size+1,q.size+1);continue;}
-  gg.globalAlpha=a;gg.fillStyle=q.col;gg.fillRect(Math.round(q.x),Math.round(q.y),q.size,q.size);if(a>.5){g.globalAlpha=1;g.fillStyle=q.col;g.fillRect(Math.round(q.x),Math.round(q.y),1,1);}}
-  g.globalAlpha=1;gg.globalAlpha=1;}
+function drawParts(){const PR=CanvasRenderingContext2D.prototype,M=PR.getTransform.call(g),sc=Math.hypot(M.a,M.b),u=Math.max(1,Math.round(sc));g.save();gg.save();PR.setTransform.call(g,1,0,0,1,0,0);PR.setTransform.call(gg,1,0,0,1,0,0);
+  const px=(c,x,y,sz)=>{const X=Math.round(M.a*x+M.c*y+M.e),Y=Math.round(M.b*x+M.d*y+M.f),z=Math.max(u,Math.round(sz*sc));c.fillRect(X,Y,z,z);}; /* 粒子對齊到實際螢幕像素 */
+  for(const q of parts){if(q.x<VX0-5||q.x>VX0+VW_+5||q.y<VY0-5||q.y>VY0+VH_+5)continue;const a=q.life/q.max;
+  if(q.solid){g.globalAlpha=Math.min(1,a*1.6);g.fillStyle=q.col;px(g,q.x,q.y,q.size+1);continue;} /* 不發光的實心粒子（血） */
+  if(q.col==='#000000'){g.globalAlpha=a*.7;g.fillStyle='#050507';px(g,q.x,q.y,q.size+1);continue;}
+  gg.globalAlpha=a;gg.fillStyle=q.col;px(gg,q.x,q.y,q.size);if(a>.5){g.globalAlpha=1;g.fillStyle=q.col;px(g,q.x,q.y,1);}}
+  g.restore();gg.restore();g.globalAlpha=1;gg.globalAlpha=1;}
 function drawWeather(){for(const w of weather){if(w.rain){g.strokeStyle=w.col;g.lineWidth=1;g.beginPath();g.moveTo(w.x,w.y);g.lineTo(w.x-1.5,w.y-7);g.stroke();continue;}
   const ctx=w.glow?gg:g;ctx.globalAlpha=Math.min(1,w.life/60)*(w.glow?.35:.8);ctx.fillStyle=w.col;ctx.fillRect(Math.round(w.x),Math.round(w.y),w.s||1,w.s>1?1:1);if(w.s>1){ctx.fillRect(Math.round(w.x)+1,Math.round(w.y)+1,1,1);}}g.globalAlpha=1;gg.globalAlpha=1;}
 
